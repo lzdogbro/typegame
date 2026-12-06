@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>页面未找到 · 让爱回家</title>
+<style>
+  :root {
+    --bg: #faf8f5;
+    --card-bg: #ffffff;
+    --text: #2c2416;
+    --text-secondary: #6b5e4a;
+    --accent: #e07b4c;
+    --accent-soft: #fdf0e8;
+    --border: #e8dfd3;
+    --shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.04);
+    --radius: 16px;
+    --font: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    line-height: 1.6;
+  }
+
+  /* ── 404 header ── */
+  .status-code {
+    font-size: clamp(72px, 12vw, 120px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--accent);
+    line-height: 1;
+    opacity: 0.85;
+  }
+
+  .status-sub {
+    font-size: 15px;
+    color: var(--text-secondary);
+    margin-top: 4px;
+    letter-spacing: 0.04em;
+  }
+
+  /* ── narrative bridge ── */
+  .bridge {
+    margin: 28px 0 20px;
+    font-size: 17px;
+    color: var(--text-secondary);
+    text-align: center;
+    max-width: 420px;
+  }
+  .bridge strong { color: var(--accent); font-weight: 700; }
+
+  /* ── developer note ── */
+  .dev-note {
+    max-width: 460px;
+    width: 100%;
+    margin: 0 0 16px;
+    padding: 14px 18px;
+    background: #fffaf5;
+    border-left: 4px solid var(--accent);
+    border-radius: 0 10px 10px 0;
+    font-size: 14px;
+    color: #5c4a32;
+    line-height: 1.7;
+    text-align: left;
+  }
+  .dev-note strong { color: var(--accent); }
+
+  /* ── card ── */
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    width: 100%;
+    max-width: 460px;
+    overflow: hidden;
+    transition: opacity .35s ease;
+  }
+  .card.loading { opacity: 0.55; pointer-events: none; }
+
+  /* photo */
+  .photo-area {
+    aspect-ratio: 3 / 4;
+    background: #ece6db;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .photo-area img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .photo-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #c4b99b;
+  }
+  .photo-placeholder svg { width: 56px; height: 56px; opacity: 0.5; }
+  .photo-placeholder span { font-size: 13px; margin-top: 6px; }
+
+  .photo-badge {
+    position: absolute;
+    top: 12px; left: 12px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 6px;
+    letter-spacing: 0.03em;
+  }
+
+  /* info */
+  .info { padding: 22px 22px 20px; }
+
+  .name-row {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+  }
+  .name {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+  }
+  .category-tag {
+    font-size: 12px;
+    color: var(--text-secondary);
+    background: var(--tag-bg, #f5efe6);
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+
+  /* fields */
+  .fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 20px;
+    margin: 16px 0;
+  }
+  .field-label {
+    font-size: 11px;
+    color: var(--text-secondary);
+    letter-spacing: 0.05em;
+    margin-bottom: 2px;
+  }
+  .field-value {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .field-value.empty { color: #c4b99b; font-weight: 400; }
+
+  /* full-width fields */
+  .field-full { margin-bottom: 12px; }
+  .field-full .field-value {
+    font-weight: 400;
+    color: #4a3f2f;
+    line-height: 1.7;
+  }
+
+  /* detail link */
+  .detail-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 14px;
+    background: var(--accent);
+    color: #fff;
+    text-decoration: none;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    transition: background .2s;
+  }
+  .detail-link:hover { background: #cc6a3e; }
+
+  /* ── footer ── */
+  .footer {
+    margin-top: 28px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .refresh-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #fff;
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 13px;
+    padding: 8px 16px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all .2s;
+  }
+  .refresh-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .refresh-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .footer-source {
+    font-size: 12px;
+    color: #bfb5a2;
+    text-align: center;
+  }
+  .footer-source a { color: inherit; }
+
+  /* ── error state ── */
+  .error-card {
+    background: #fff7f5;
+    border: 1px solid #f5d5c6;
+    border-radius: var(--radius);
+    padding: 32px 24px;
+    text-align: center;
+    max-width: 460px;
+    width: 100%;
+  }
+  .error-card h3 { color: var(--accent); margin-bottom: 8px; }
+  .error-card p { color: var(--text-secondary); font-size: 14px; }
+
+  /* ── responsive ── */
+  @media (max-width: 480px) {
+    body { padding: 16px; justify-content: flex-start; padding-top: 36px; }
+    .fields { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="status-code">404</div>
+<div class="status-sub">PAGE NOT FOUND</div>
+
+<p class="bridge">
+  你寻找的页面<strong>不在这里</strong>。<br>
+  但在这个世界的某个角落，也有一个人在<strong>等待被找到</strong>。
+</p>
+
+  <div class="dev-note">
+    此功能由<strong>赵宁老师</strong>无偿开发，并放置在所有访问错误的页面，如果您对这些人有印象，请点击<strong>「查看详情」</strong>联络他的家人。让数开花，让爱回家，感谢您的每一份即便是微不足道的爱心。
+  </div>
+
+<div class="card loading" id="card" aria-live="polite"></div>
+
+<div class="footer">
+  <button class="refresh-btn" id="refreshBtn" onclick="loadData()">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+    查看另一位寻亲者
+  </button>
+  <p class="footer-source" id="footerSource"></p>
+</div>
+
+<script>
+const API = 'https://apis.uctb.cn/api/babyHome';
+const card   = document.getElementById('card');
+const btn    = document.getElementById('refreshBtn');
+const footer = document.getElementById('footerSource');
+
+// ── helpers ──
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function escAttr(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// If birth_date looks like "1989年3月" (Chinese text), return as-is;
+// otherwise try to parse as ISO date and compute age.
+function ageFromBirth(birth) {
+  if (!birth) return null;
+  // Already a fuzzy Chinese string like "1989年3月"
+  if (/[一-鿿]/.test(birth)) return birth;
+  const d = new Date(birth);
+  if (isNaN(d.getTime())) return birth;
+  const now = new Date();
+  let y = now.getFullYear() - d.getFullYear();
+  const m = now.getMonth() - d.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < d.getDate())) y--;
+  return y >= 0 ? y + ' 岁' : birth;
+}
+
+// ── render ──
+
+function render(d) {
+  const photo  = d.image;   // real field name
+  const gender = d.gender;
+  const birth  = d.birth_date;
+  const missDate  = d.missing_date;
+  const missPlace = d.missing_place;
+  const origin    = d.origin;
+  const detailUrl = d.detail_url;
+  const category  = d.category;
+
+  const age = ageFromBirth(birth);
+
+  const imgHTML = photo
+    ? '<img src="' + escAttr(photo) + '" alt="' + escAttr(d.name) + '的照片" loading="lazy" onerror="var p=this.parentElement.querySelector(\'.photo-placeholder\');if(p)p.style.display=\'flex\'">'
+    : '';
+
+  // Build field rows — only show fields that have a value
+  var fieldRows = '';
+
+  if (gender) {
+    fieldRows += '<div class="field"><div class="field-label">性别</div><div class="field-value">' + esc(gender) + '</div></div>';
+  }
+  if (age) {
+    fieldRows += '<div class="field"><div class="field-label">出生 / 年龄</div><div class="field-value">' + esc(age) + '</div></div>';
+  } else if (birth) {
+    fieldRows += '<div class="field"><div class="field-label">出生日期</div><div class="field-value">' + esc(birth) + '</div></div>';
+  }
+  if (missDate) {
+    fieldRows += '<div class="field"><div class="field-label">失踪日期</div><div class="field-value">' + esc(missDate) + '</div></div>';
+  }
+  if (missPlace) {
+    fieldRows += '<div class="field"><div class="field-label">失踪地点</div><div class="field-value">' + esc(missPlace) + '</div></div>';
+  } else if (origin) {
+    fieldRows += '<div class="field"><div class="field-label">籍贯</div><div class="field-value">' + esc(origin) + '</div></div>';
+  }
+
+  // Full-width origin row (if both missing_place and origin are set, show origin here)
+  var fullRows = '';
+  if (missPlace && origin) {
+    fullRows += '<div class="field-full"><div class="field-label">籍贯</div><div class="field-value">' + esc(origin) + '</div></div>';
+  }
+
+  // Detail link
+  var linkHTML = '';
+  if (detailUrl) {
+    linkHTML = '<a class="detail-link" href="' + escAttr(detailUrl) + '" target="_blank" rel="noopener">查看详情 →</a>';
+  }
+
+  return ''
+    + '<div class="photo-area">'
+    +   imgHTML
+    +   '<div class="photo-placeholder" style="display:' + (photo ? 'none' : 'flex') + '">'
+    +     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>'
+    +     '<span>暂无照片</span>'
+    +   '</div>'
+    +   '<div class="photo-badge">寻亲</div>'
+    + '</div>'
+    + '<div class="info">'
+    +   '<div class="name-row">'
+    +     '<span class="name">' + esc(d.name || '—') + '</span>'
+    +     (category ? '<span class="category-tag">' + esc(category) + '</span>' : '')
+    +   '</div>'
+    +   '<div class="fields">' + fieldRows + '</div>'
+    +   fullRows
+    +   linkHTML
+    + '</div>';
+}
+
+function showError(msg) {
+  card.classList.remove('loading');
+  card.innerHTML = '<div class="error-card"><h3>加载失败</h3><p>' + esc(msg || '暂时无法获取寻亲数据，请稍后重试。') + '</p></div>';
+}
+
+// ── fetch ──
+
+async function loadData() {
+  card.classList.add('loading');
+  btn.disabled = true;
+
+  try {
+    const res = await fetch(API);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+
+    const json = await res.json();
+
+    // Real API uses "msg", not "message"
+    if (json.code !== 200 || !json.data) {
+      throw new Error(json.msg || '数据格式异常');
+    }
+
+    card.innerHTML = render(json.data);
+    card.classList.remove('loading');
+    document.title = (json.data.name || '寻亲者') + ' · 404';
+
+    // Show data source in footer
+    if (json.source) {
+      footer.textContent = '数据来自 ' + json.source + ' 公益平台 · 如有线索请查看详情链接';
+    }
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// boot
+loadData();
+</script>
+
+</body>
+</html>

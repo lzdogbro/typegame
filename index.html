@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh_CN">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>菠萝打字</title>
+    <link rel="stylesheet" href="./game.css">
+</head>
+<body class="menu_screen">
+    <div class="info">
+        <div id="time_box" class="hud_card">
+            <span class="hud_label">倒计时</span>
+            <span id="time" class="hud_value">60</span>
+        </div>
+        <div class="hud_title">菠萝打字训练场</div>
+        <div id="score_box" class="hud_card">
+            <span class="hud_label">分数</span>
+            <span id="score" class="hud_value">0</span>
+        </div>
+        <button id="rank_btn" class="rank_btn">排行榜</button>
+        <div id="auth_area" class="auth_area">
+            <button id="login_btn" class="rank_btn" type="button">登录</button>
+            <span id="user_label" class="user_label" style="display:none"></span>
+            <button id="logout_btn" class="rank_btn" type="button" style="display:none">退出</button>
+        </div>
+    </div>
+    <div id="login_modal" class="login_modal hidden">
+        <div class="login_box">
+            <span id="login_close" class="close_btn">&times;</span>
+            <h2>登录菠萝打字</h2>
+            <p class="login_tip">使用菠萝学堂账号登录，与 OJ 同一套账号密码</p>
+            <input id="login_username" type="text" placeholder="用户名" autocomplete="username">
+            <input id="login_password" type="password" placeholder="密码" autocomplete="current-password">
+            <button id="login_submit" type="button">登 录</button>
+            <p class="login_err" id="login_err"></p>
+            <p class="login_reg">还没有账号？<a href="https://oj.lzdogbro.top" target="_blank" rel="noopener">去菠萝 OJ 注册</a>后回来登录</p>
+        </div>
+    </div>
+    <div id="rank_modal" class="rank_modal hidden">
+        <div class="rank_content">
+            <span class="close_btn">&times;</span>
+            <div class="rank_columns">
+                <section class="rank_column">
+                    <h2>总排行榜(Top15)</h2>
+                    <div id="rank_list" class="rank_list"></div>
+                </section>
+                <section class="rank_column">
+                    <h2>最近一个月排行榜</h2>
+                    <div id="rank_list_recent" class="rank_list"></div>
+                </section>
+            </div>
+        </div>
+    </div>
+    <div class="cover">
+        <div class="home_shell">
+            <section class="hero_panel">
+                <div class="hero_text">
+                    <p class="eyebrow">KEYBOARD TRAINING</p>
+                    <h1 class="title">菠萝打字训练场</h1>
+                    <p class="hero_desc">看准下落小球，按下对应字符。越快、越准、难度越高，得分越漂亮。</p>
+                </div>
+                <div class="hero_mascot" aria-hidden="true">
+                    <div class="cat_tail"></div>
+                    <div class="cat_body"></div>
+                    <div class="cat_head">
+                        <span class="cat_ear left"></span>
+                        <span class="cat_ear right"></span>
+                        <span class="cat_eye left"></span>
+                        <span class="cat_eye right"></span>
+                        <span class="cat_nose"></span>
+                        <span class="cat_smile"></span>
+                    </div>
+                    <div class="cat_paw"></div>
+                </div>
+            </section>
+
+            <section class="game_info">
+                <h2>玩法说明</h2>
+                <div class="rule_grid">
+                    <div class="rule_card">
+                        <strong>命中加分</strong>
+                        <span>按对小球字符可获得 1 到 7 分，难度越高奖励越高。</span>
+                    </div>
+                    <div class="rule_card">
+                        <strong>失误扣分</strong>
+                        <span>按错有效字符或小球落到底部都会扣 1 分，最低为 0 分。</span>
+                    </div>
+                    <div class="rule_card">
+                        <strong>按键范围</strong>
+                        <span>支持字母、数字和常用符号，中文标点会自动匹配英文符号。</span>
+                    </div>
+                    <div class="rule_card">
+                        <strong>排行榜</strong>
+                        <span>游戏结束后输入名字保存成绩，同名只展示最高分。</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="difficulty_panel">
+                <div class="section_heading">
+                    <span>选择难度</span>
+                    <small>7 档难度全部在屏幕内自适应展示</small>
+                </div>
+                <div class="btn_box">
+                    <button class="difficult" data-value="3500"><span>入门</span><small>+1 / 慢速</small></button>
+                    <button class="difficult" data-value="1750"><span>简单</span><small>+2 / 轻松</small></button>
+                    <button class="difficult" data-value="1100"><span>中等</span><small>+3 / 标准</small></button>
+                    <button class="difficult" data-value="900"><span>赵老师</span><small>+4 / 加速</small></button>
+                    <button class="difficult" data-value="700"><span>困难</span><small>+5 / 高压</small></button>
+                    <button class="difficult" data-value="600"><span>团子老师</span><small>+6 / 疾速</small></button>
+                    <button class="difficult" data-value="500"><span>地狱</span><small>+7 / 极限</small></button>
+                </div>
+            </section>
+        </div>
+    </div>
+    <div class="ready">准备</div>
+    <div class="countdown index1">3</div>
+    <div class="countdown index2">2</div>
+    <div class="countdown index3">1</div>
+    <div class="countdown index4">开始</div>
+    <div id="score_feedback" class="score_feedback" aria-live="polite">
+        <div class="game_mascot" aria-hidden="true">
+            <div class="bubble" id="mascot_bubble">准备接球！</div>
+            <div class="mini_cat">
+                <span class="mini_cat_ear left"></span>
+                <span class="mini_cat_ear right"></span>
+                <span class="mini_cat_eye left"></span>
+                <span class="mini_cat_eye right"></span>
+                <span class="mini_cat_nose"></span>
+                <span class="mini_cat_body"></span>
+            </div>
+        </div>
+        <div id="score_feedback_list" class="score_feedback_list"></div>
+    </div>
+    <script src="./game.js"></script>
+<script>
+// ---- 统一认证（Casdoor OAuth2 PKCE）----
+(function () {
+  var CASDOOR = 'https://auth.lzdogbro.top';
+  var CLIENT_ID = '3f78b593fc66daf9fac0';
+  var REDIRECT_URI = location.origin + '/auth/callback';
+
+  function b64url(buf) {
+    return btoa(String.fromCharCode.apply(null, new Uint8Array(buf)))
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function randomVerifier() {
+    var arr = new Uint8Array(32);
+    crypto.getRandomValues(arr);
+    return b64url(arr);
+  }
+  function sha256(str) {
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  }
+  window.PyAuth = {
+    getUser: function () {
+      try { return JSON.parse(localStorage.getItem('py_user') || 'null'); } catch (e) { return null; }
+    },
+    getToken: function () { return localStorage.getItem('py_token') || ''; },
+    login: function () {
+      var modal = document.getElementById('login_modal');
+      var err = document.getElementById('login_err');
+      if (err) err.textContent = '';
+      if (modal) modal.classList.remove('hidden');
+    },
+    logout: function () {
+      localStorage.removeItem('py_token');
+      localStorage.removeItem('py_user');
+      location.reload();
+    }
+  };
+
+  // 站内登录：提交用户名密码到后端，后端调 Casdoor 换 token
+  window.PyLogin = {
+    submit: function () {
+      var u = document.getElementById('login_username');
+      var p = document.getElementById('login_password');
+      var btn = document.getElementById('login_submit');
+      var err = document.getElementById('login_err');
+      if (!u || !p || !btn) return;
+      var username = u.value.trim();
+      var password = p.value;
+      if (!username || !password) {
+        if (err) err.textContent = '请输入用户名和密码';
+        return;
+      }
+      btn.disabled = true;
+      if (err) err.textContent = '';
+      fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: username, password: password })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        btn.disabled = false;
+        if (d && d.success) {
+          localStorage.setItem('py_token', d.token);
+          localStorage.setItem('py_user', JSON.stringify({ uid: d.uid, name: d.name }));
+          document.getElementById('login_modal').classList.add('hidden');
+          if (window.PyAuth && window.PyAuth.refresh) window.PyAuth.refresh();
+          if (window.refreshAuthUI) window.refreshAuthUI();
+        } else {
+          if (err) err.textContent = (d && d.message) || '登录失败';
+        }
+      }).catch(function () {
+        btn.disabled = false;
+        if (err) err.textContent = '网络错误，请重试';
+      });
+    }
+  };
+
+  // 回调：/auth/callback?code=xxx
+  if (location.pathname === '/auth/callback') {
+    var code = new URLSearchParams(location.search).get('code');
+    var verifier = sessionStorage.getItem('pkce_verifier');
+    if (code && verifier) {
+      fetch('/api/auth/callback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: code, code_verifier: verifier })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.success) {
+          localStorage.setItem('py_token', d.token);
+          localStorage.setItem('py_user', JSON.stringify({ uid: d.uid, name: d.name }));
+        }
+        location.href = '/';
+      }).catch(function () { location.href = '/'; });
+    } else {
+      location.href = '/';
+    }
+  }
+})();
+</script>
+</body>
+</html>

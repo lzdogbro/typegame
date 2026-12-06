@@ -1,0 +1,559 @@
+const GAME_DURATION = 60;
+const RANKING_LIMIT = 15;
+
+const SCORE_BY_DROP_INTERVAL = {
+    3500: 1,   // 入门
+    1750: 2,   // 简单
+    1100: 3,   // 中等
+    900: 4,    // 赵老师
+    700: 5,    // 困难
+    600: 6,    // 团子老师
+    500: 7     // 地狱
+};
+
+// 中英符号映射表
+const symbolMap = {
+    '，': ',',
+    '。': '.',
+    '；': ';',
+    '：': ':',
+    '‘': "'",
+    '’': "'",
+    '“': '"',
+    '”': '"',
+    '"': '"',
+    '、': '\\',
+    '【': '[',
+    '】': ']',
+    '-': '-',
+    '=': '='
+};
+
+const letterArr = [
+    "a", "b", "c", "d", "e", "f", "g", "h",
+    "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t",
+    "u", "v", "w", "x", "y", "z", ";", "'", "/", "[", "]", "\\", "=",
+    "-", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "."
+];
+
+const supportedKeys = new Set([
+    ...letterArr,
+    ...Object.keys(symbolMap),
+    ...Object.values(symbolMap)
+]);
+
+const CHINESE_NAME_PATTERN = /^[\u4e00-\u9fff]+$/;
+
+const elements = {
+    score: document.getElementById("score"),
+    time: document.getElementById("time"),
+    cover: document.querySelector(".cover"),
+    ready: document.querySelector(".ready"),
+    countdowns: document.querySelectorAll(".countdown"),
+    difficultyButtons: document.querySelectorAll(".difficult"),
+    rankButton: document.getElementById("rank_btn"),
+    rankModal: document.getElementById("rank_modal"),
+    rankCloseButton: document.querySelector(".close_btn"),
+    rankList: document.getElementById("rank_list"),
+    rankListRecent: document.getElementById("rank_list_recent"),
+    scoreFeedback: document.getElementById("score_feedback"),
+    scoreFeedbackList: document.getElementById("score_feedback_list"),
+    mascotBubble: document.getElementById("mascot_bubble"),
+    gameMascot: document.querySelector(".game_mascot")
+};
+
+const gameState = {
+    timeLeft: GAME_DURATION,
+    score: 0,
+    dropInterval: 1750,
+    isStarting: false,
+    isRunning: false,
+    timers: {
+        clock: null,
+        spawner: null,
+        mascot: null
+    },
+    circles: new Map()
+};
+
+function init() {
+    document.body.classList.add("menu_screen");
+
+    elements.difficultyButtons.forEach((button) => {
+        button.addEventListener("click", handleDifficultyClick);
+    });
+
+    document.addEventListener("keydown", handleKeyDown);
+
+    elements.rankButton.addEventListener("click", function () {
+        loadRankings();
+        elements.rankModal.classList.remove("hidden");
+    });
+
+    elements.rankCloseButton.addEventListener("click", function () {
+        elements.rankModal.classList.add("hidden");
+    });
+
+    elements.rankModal.addEventListener("click", function (e) {
+        if (e.target === elements.rankModal) {
+            elements.rankModal.classList.add("hidden");
+        }
+    });
+
+    // 统一认证 UI（Casdoor）
+    const auth = window.PyAuth;
+    const loginBtn = document.getElementById("login_btn");
+    const logoutBtn = document.getElementById("logout_btn");
+    const userLabel = document.getElementById("user_label");
+    function refreshAuthUI() {
+        const user = auth ? auth.getUser() : null;
+        if (!loginBtn || !logoutBtn || !userLabel) return;
+        if (user) {
+            loginBtn.style.display = "none";
+            logoutBtn.style.display = "";
+            userLabel.style.display = "";
+            userLabel.textContent = user.name;
+        } else {
+            loginBtn.style.display = "";
+            logoutBtn.style.display = "none";
+            userLabel.style.display = "none";
+        }
+    }
+    if (auth) {
+        if (loginBtn) loginBtn.addEventListener("click", function () { auth.login(); });
+        if (logoutBtn) logoutBtn.addEventListener("click", function () { auth.logout(); });
+    }
+    window.refreshAuthUI = refreshAuthUI;
+
+    // 站内登录弹窗
+    const loginModal = document.getElementById("login_modal");
+    const loginSubmit = document.getElementById("login_submit");
+    const loginClose = document.getElementById("login_close");
+    const loginPassword = document.getElementById("login_password");
+    if (loginSubmit && window.PyLogin) {
+        loginSubmit.addEventListener("click", function () { window.PyLogin.submit(); });
+    }
+    if (loginPassword) {
+        loginPassword.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" && window.PyLogin) window.PyLogin.submit();
+        });
+    }
+    if (loginClose && loginModal) {
+        loginClose.addEventListener("click", function () { loginModal.classList.add("hidden"); });
+    }
+    if (loginModal) {
+        loginModal.addEventListener("click", function (e) {
+            if (e.target === loginModal) loginModal.classList.add("hidden");
+        });
+    }
+    refreshAuthUI();
+}
+
+function handleDifficultyClick(e) {
+    if (gameState.isStarting || gameState.isRunning) {
+        return;
+    }
+
+    const selectedInterval = Number(e.currentTarget.dataset.value);
+    if (!Number.isFinite(selectedInterval)) {
+        return;
+    }
+
+    gameState.dropInterval = selectedInterval;
+    gameState.isStarting = true;
+    document.body.classList.remove("menu_screen");
+    document.body.classList.add("game_screen");
+    elements.cover.classList.add("anime2");
+
+    setTimeout(countdown, 500);
+}
+
+// 游戏开始前的倒计时
+function countdown() {
+    setTimeout(function () {
+        elements.ready.classList.add("anime2");
+
+        elements.countdowns.forEach((countdownEle, index) => {
+            setTimeout(function () {
+                countdownEle.classList.add("anime2");
+            }, 1000 * (index + 1));
+        });
+
+        elements.countdowns[elements.countdowns.length - 1].addEventListener("animationend", function () {
+            setTimeout(startGame, 500);
+        }, { once: true });
+    }, 500);
+}
+
+// 开始游戏
+function startGame() {
+    gameState.isStarting = false;
+    gameState.isRunning = true;
+    gameState.timeLeft = GAME_DURATION;
+    gameState.score = 0;
+    renderScore();
+    renderTime();
+
+    createCircle(1);
+
+    gameState.timers.clock = setInterval(function () {
+        gameState.timeLeft--;
+        renderTime();
+
+        if (gameState.timeLeft === 0) {
+            endGame();
+        }
+    }, 1000);
+
+    gameState.timers.spawner = setInterval(function () {
+        createCircle(1);
+    }, gameState.dropInterval);
+}
+
+function clearGameTimers() {
+    clearInterval(gameState.timers.clock);
+    clearInterval(gameState.timers.spawner);
+    clearTimeout(gameState.timers.mascot);
+    gameState.timers.clock = null;
+    gameState.timers.spawner = null;
+    gameState.timers.mascot = null;
+}
+
+function resetGameToMenu() {
+    gameState.isStarting = false;
+    gameState.isRunning = false;
+    gameState.timeLeft = GAME_DURATION;
+    gameState.score = 0;
+
+    clearGameTimers();
+    cleanupCircles();
+    renderScore();
+    renderTime();
+
+    elements.cover.classList.remove("anime2");
+    elements.ready.classList.remove("anime2");
+    elements.countdowns.forEach((countdownEle) => {
+        countdownEle.classList.remove("anime2");
+    });
+
+    elements.scoreFeedbackList.textContent = "";
+    elements.gameMascot.classList.remove("active", "good", "bad");
+    elements.mascotBubble.textContent = "准备接球！";
+    document.body.classList.remove("game_screen");
+    document.body.classList.add("menu_screen");
+}
+
+function renderScore() {
+    elements.score.textContent = gameState.score;
+}
+
+function renderTime() {
+    elements.time.textContent = gameState.timeLeft;
+}
+
+function addScore(value) {
+    if (value !== 0) {
+        showScoreFeedback(value);
+    }
+
+    gameState.score = Math.max(0, gameState.score + value);
+    renderScore();
+}
+
+function showScoreFeedback(value) {
+    const feedbackItem = document.createElement("div");
+    const isPositive = value > 0;
+
+    feedbackItem.className = `score_feedback_item ${isPositive ? "plus" : "minus"}`;
+    feedbackItem.textContent = `${isPositive ? "+" : ""}${value}`;
+    elements.scoreFeedbackList.appendChild(feedbackItem);
+    showMascotFeedback(value);
+
+    feedbackItem.addEventListener("animationend", function () {
+        feedbackItem.remove();
+    }, { once: true });
+}
+
+function showMascotFeedback(value) {
+    const isPositive = value > 0;
+    const message = isPositive ? `太棒了！+${value}` : "别急，稳住！-1";
+
+    elements.mascotBubble.textContent = message;
+    elements.gameMascot.classList.remove("active", "good", "bad");
+
+    requestAnimationFrame(function () {
+        elements.gameMascot.classList.add("active", isPositive ? "good" : "bad");
+    });
+
+    clearTimeout(gameState.timers.mascot);
+    gameState.timers.mascot = setTimeout(function () {
+        elements.gameMascot.classList.remove("active", "good", "bad");
+    }, 1500);
+}
+
+function getCircleRadius() {
+    return Math.max(18, Math.min(42, document.body.clientHeight / 12 - 20));
+}
+
+// 生成小球
+function createCircle(num) {
+    for (let i = 0; i < num; i++) {
+        const radius = getCircleRadius();
+        const randomX = Math.floor(Math.random() * (document.body.clientWidth - radius * 2)) + radius;
+        const randomY = Math.random() * 2 + radius;
+        const randomLetter = letterArr[Math.floor(Math.random() * letterArr.length)];
+
+        addCircle({
+            radius,
+            position: {
+                x: randomX,
+                y: randomY
+            },
+            color: {
+                r: Math.floor(Math.random() * 255),
+                g: Math.floor(Math.random() * 255),
+                b: Math.floor(Math.random() * 255)
+            },
+            letter: randomLetter
+        });
+    }
+}
+
+// 放置小球
+function addCircle({ radius, position: { x, y }, color: { r, g, b }, letter }) {
+    const circle = document.createElement("div");
+    const speed = Math.random() + 1;
+
+    circle.classList.add("circle", "anime1");
+    circle.style.width = 2 * radius + "px";
+    circle.style.height = 2 * radius + "px";
+    circle.style.left = (x - radius) + "px";
+    circle.style.top = (y - radius) + "px";
+    circle.style.backgroundColor = `rgb(${r},${g},${b})`;
+    circle.textContent = letter.toUpperCase();
+    circle.dataset.letter = letter.toLowerCase();
+    circle.style.fontSize = radius + "px";
+    circle.style.lineHeight = 2 * radius + "px";
+
+    document.body.appendChild(circle);
+    gameState.circles.set(circle, { frameId: null, radius, speed });
+
+    circle.addEventListener("animationend", function (e) {
+        if (e.animationName === "appear" && gameState.isRunning) {
+            startDropdown(circle);
+        }
+
+        if (e.animationName === "disappear") {
+            removeCircle(circle);
+        }
+    });
+}
+
+// 小球下落
+function startDropdown(circle) {
+    const circleState = gameState.circles.get(circle);
+    if (!circleState) {
+        return;
+    }
+
+    circle.style.top = parseInt(circle.style.top, 10) + circleState.speed + "px";
+
+    if (parseInt(circle.style.top, 10) < document.body.clientHeight - circleState.radius * 2 + 10) {
+        circleState.frameId = requestAnimationFrame(function () {
+            startDropdown(circle);
+        });
+        return;
+    }
+
+    if (!circle.dataset.get) {
+        addScore(-1);
+    }
+
+    dismissCircle(circle);
+}
+
+function dismissCircle(circle) {
+    stopCircleAnimation(circle);
+    circle.classList.remove("anime1");
+    circle.classList.add("anime2");
+}
+
+function stopCircleAnimation(circle) {
+    const circleState = gameState.circles.get(circle);
+    if (circleState && circleState.frameId !== null) {
+        cancelAnimationFrame(circleState.frameId);
+        circleState.frameId = null;
+    }
+}
+
+function removeCircle(circle) {
+    stopCircleAnimation(circle);
+    gameState.circles.delete(circle);
+
+    if (circle.parentNode) {
+        circle.parentNode.removeChild(circle);
+    }
+}
+
+function cleanupCircles() {
+    Array.from(gameState.circles.keys()).forEach(removeCircle);
+}
+
+function normalizeInputKey(key) {
+    const inputKey = key.toLowerCase();
+    return symbolMap[inputKey] || inputKey;
+}
+
+function handleKeyDown(e) {
+    if (!gameState.isRunning) {
+        return;
+    }
+
+    const inputKey = normalizeInputKey(e.key);
+    if (!supportedKeys.has(inputKey)) {
+        return;
+    }
+
+    e.preventDefault();
+
+    const matchedCircle = Array.from(gameState.circles.keys()).find((circle) => {
+        return circle.dataset.letter === inputKey && !circle.dataset.get;
+    });
+
+    if (matchedCircle) {
+        matchedCircle.dataset.get = "true";
+        addScore(SCORE_BY_DROP_INTERVAL[gameState.dropInterval] || 1);
+        dismissCircle(matchedCircle);
+        return;
+    }
+
+    addScore(-1);
+}
+
+// 加载排行榜（总榜 + 最近一个月）
+function loadRankings() {
+    fetch('/getRankings')
+        .then(response => response.json())
+        .then(data => {
+            if (!data.success) {
+                renderRankMessage(elements.rankList, '暂无排行榜数据');
+                renderRankMessage(elements.rankListRecent, '最近一个月暂无成绩');
+                return;
+            }
+
+            displayRankings(elements.rankList, data.rankings, '暂无排行榜数据');
+            displayRankings(elements.rankListRecent, data.recentRankings, '最近一个月暂无成绩');
+        })
+        .catch(error => {
+            console.error('加载排行榜失败:', error);
+            renderRankMessage(elements.rankList, '加载失败');
+            renderRankMessage(elements.rankListRecent, '加载失败');
+        });
+}
+
+function renderRankMessage(listElement, message) {
+    listElement.textContent = '';
+
+    const rankItem = document.createElement('div');
+    rankItem.className = 'rank_item rank_empty';
+    rankItem.textContent = message;
+    listElement.appendChild(rankItem);
+}
+
+// 显示单个榜单
+function displayRankings(listElement, rankings, emptyMessage) {
+    listElement.textContent = '';
+
+    if (!Array.isArray(rankings) || rankings.length === 0) {
+        renderRankMessage(listElement, emptyMessage);
+        return;
+    }
+
+    rankings.slice(0, RANKING_LIMIT).forEach((item, index) => {
+        const rankItem = document.createElement('div');
+        const rankIndex = document.createElement('span');
+        const rankName = document.createElement('span');
+        const rankDate = document.createElement('span');
+        const rankScore = document.createElement('span');
+
+        rankItem.className = 'rank_item';
+        rankIndex.className = 'rank_index';
+        rankName.className = 'rank_name';
+        rankDate.className = 'rank_date';
+        rankScore.className = 'rank_score';
+
+        rankIndex.textContent = index + 1;
+        rankName.textContent = item.name;
+        rankDate.textContent = item.date || '';
+        rankScore.textContent = `${item.score}分`;
+
+        rankItem.append(rankIndex, rankName, rankDate, rankScore);
+        listElement.appendChild(rankItem);
+    });
+}
+
+// 游戏结束函数
+function endGame() {
+    if (!gameState.isRunning) {
+        return;
+    }
+
+    gameState.isRunning = false;
+    clearGameTimers();
+    cleanupCircles();
+
+    alert("时间到！游戏结束!");
+    alert(`您的得分为${gameState.score}分,再接再厉！`);
+
+    const user = window.PyAuth ? window.PyAuth.getUser() : null;
+    if (user) {
+        saveScore(gameState.score);
+    } else if (window.PyAuth && confirm("登录后才能把成绩记入排行榜，现在去登录吗？")) {
+        window.PyAuth.login();
+    } else {
+        resetGameToMenu();
+    }
+}
+
+// 保存分数（需要登录，成绩与账号绑定）
+function saveScore(score) {
+    const token = window.PyAuth ? window.PyAuth.getToken() : '';
+    if (!token) {
+        alert("请先登录后再提交成绩。");
+        resetGameToMenu();
+        return;
+    }
+
+    fetch('/saveScore', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + token
+        },
+        body: JSON.stringify({ score })
+    })
+    .then(response => {
+        if (response.status === 401) {
+            alert("登录已失效，请重新登录。");
+            if (window.PyAuth) window.PyAuth.logout();
+            return null;
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data && data.success) {
+            alert("成绩已保存！感谢您的参与！");
+            loadRankings();
+        } else if (data) {
+            alert("保存失败，请稍后重试。");
+        }
+        resetGameToMenu();
+    })
+    .catch(error => {
+        console.error('保存分数失败:', error);
+        alert("网络错误，成绩未能保存。");
+        resetGameToMenu();
+    });
+}
+
+init();

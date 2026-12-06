@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+from http.server import HTTPServer, SimpleHTTPRequestHandler
+from datetime import datetime, timedelta
+import json
+import os
+import re
+import urllib.request
+import urllib.parse
+import urllib.error
+
+SCORE_FILE = 'score.json'
+RANKING_LIMIT = 15
+MAX_NAME_LENGTH = 20
+
+# 历史成绩没有日期字段，统一按 2026-01-19 记
+DEFAULT_DATE = '2026-01-19'
+# “最近一个月”按最近 30 天算
+RECENT_DAYS = 30
+
+CHINESE_NAME_PATTERN = re.compile(r'^[\u4e00-\u9fff]+$')
+
+# ---- Casdoor 统一认证配置（client_secret 由环境变量注入，不写进代码）----
+CASDOOR_ENDPOINT = os.environ.get('CASDOOR_ENDPOINT', 'https://auth.lzdogbro.top').rstrip('/')
+CASDOOR_CLIENT_ID = os.environ.get('CASDOOR_CLIENT_ID', '3f78b593fc66daf9fac0')
+CASDOOR_CLIENT_SECRET = os.environ.get('CASDOOR_CLIENT_SECRET', '')
+CASDOOR_REDIRECT_URI = os.environ.get('CASDOOR_REDIRECT_URI', 'https://type.lzdogbro.top/auth/callback')
+
+
+def casdoor_post_form(path, payload):
+    data = urllib.parse.urlencode(payload).encode('utf-8')
+    req = urllib.request.Request(CASDOOR_ENDPOINT + path, data=data, method='POST',
+                                 headers={'Content-Type': 'application/x-www-form-urlencoded'})
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read().decode('utf-8'))
+
+
+def casdoor_password_login(username, password):
+    return casdoor_post_form('/api/login/oauth/access_token', {
+        'grant_type': 'password',
+        'client_id': CASDOOR_CLIENT_ID,
+        'client_secret': CASDOOR_CLIENT_SECRET,
+        'username': username,
+        'password': password,
+        'scope': 'openid profile',
+    })
+
+
+def casdoor_userinfo(access_token):
+    req = urllib.request.Request(CASDOOR_ENDPOINT + '/api/userinfo',
+                                 headers={'Authorization': 'Bearer ' + access_token})
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read().decode('utf-8'))
+DATE_PATTERN = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+
+
+def today_str():
+    return datetime.now().strftime('%Y-%m-%d')
+
+
+def normalize_date(value):
+    """把任意历史数据里的日期规范成 YYYY-MM-DD，缺失或非法则记默认日期。"""
+    text = str(value or '').strip()
+    if DATE_PATTERN.fullmatch(text):
+        try:
+            datetime.strptime(text, '%Y-%m-%d')
+            return text
+        except ValueError:
+            pass
+    return DEFAULT_DATE
+
+
+class GameHandler(SimpleHTTPRequestHandler):
+    def send_json(self, status_code, payload):
+        response = json.dumps(payload, ensure_ascii=False)
+        self.send_response(status_code)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.end_headers()
+        self.wfile.write(response.encode('utf-8'))
+
+    def load_rankings(self):
+        if not os.path.exists(SCORE_FILE):
+            return []
+
+        with open(SCORE_FILE, 'r', encoding='utf-8') as sf:
+            rankings = json.load(sf)
+
+        if not isinstance(rankings, list):
+            return []
+
+        valid_rankings = []
+        for item in rankings:
+            if not isinstance(item, dict):
+                continue
+
+            name = str(item.get('name', '')).strip()[:MAX_NAME_LENGTH]
+            if not CHINESE_NAME_PATTERN.fullmatch(name):
+                continue
+
+            try:
+                score = max(int(item.get('score', 0)), 0)
+            except (TypeError, ValueError):
+                continue
+
+            if name:
+                valid_rankings.append({
+                    'name': name,
+                    'score': score,
+                    'date': normalize_date(item.get('date')),
+                })
+
+        return valid_rankings
+
+    def save_rankings(self, rankings):
+        # 先写临时文件再替换，避免写一半把榜单弄坏
+        tmp_file = SCORE_FILE + '.tmp'
+        with open(tmp_file, 'w', encoding='utf-8') as sf:
+            json.dump(rankings, sf, ensure_ascii=False, indent=2)
+        os.replace(tmp_file, SCORE_FILE)
+
+    @staticmethod
+    def top_by_name(rankings, limit):
+        """按分数降序，同一用户（有 uid 按 uid，无 uid 按名字）只保留最高分。"""
+        rankings = sorted(rankings, key=lambda x: x['score'], reverse=True)
+        seen = set()
+        result = []
+        for item in rankings:
+            key = item.get('uid') or item['name']
+            if key in seen:
+                continue
+            seen.add(key)
+            result.append(item)
+            if len(result) >= limit:
+                break
+        return result
+
+    def build_payload(self):
+        rankings = self.load_rankings()
+
+        cutoff = (datetime.now() - timedelta(days=RECENT_DAYS)).strftime('%Y-%m-%d')
+        recent = [item for item in rankings if item['date'] > cutoff]
+
+        return {
+            'success': True,
+            'rankings': self.top_by_name(rankings, RANKING_LIMIT),
+            'recentRankings': self.top_by_name(recent, RANKING_LIMIT),
+            'recentDays': RECENT_DAYS,
+            'today': today_str(),
+        }
+
+    def read_body(self):
+        content_length = int(self.headers.get('Content-Length', 0))
+        return json.loads(self.rfile.read(content_length).decode('utf-8'))
+
+    def current_user(self):
+        """从 Authorization 头取 token 并校验，失败返回 None。"""
+        auth = self.headers.get('Authorization', '')
+        if not auth.startswith('Bearer '):
+            return None
+        token = auth[7:].strip()
+        if not token:
+            return None
+        try:
+            user = casdoor_userinfo(token)
+        except Exception as e:
+            print(f'userinfo 校验失败: {e}')
+            return None
+        uid = user.get('id') or user.get('uid') or user.get('sub')
+        name = user.get('displayName') or user.get('name')
+        if not uid:
+            return None
+        return {'uid': str(uid), 'name': str(name or uid)[:MAX_NAME_LENGTH]}
+
+    def do_POST(self):
+        if self.path == '/api/auth/login':
+            try:
+                data = self.read_body()
+                username = str(data.get('username', '')).strip()
+                password = str(data.get('password', '')).strip()
+                if not username or not password:
+                    self.send_json(400, {'success': False, 'message': '请输入用户名和密码'})
+                    return
+                if not CASDOOR_CLIENT_SECRET:
+                    self.send_json(500, {'success': False, 'message': 'server not configured'})
+                    return
+                result = casdoor_password_login(username, password)
+                access_token = result.get('access_token')
+                if not access_token:
+                    self.send_json(401, {'success': False, 'message': '用户名或密码错误'})
+                    return
+                user = casdoor_userinfo(access_token)
+                uid = user.get('id') or user.get('uid') or user.get('sub')
+                name = user.get('displayName') or user.get('name')
+                self.send_json(200, {
+                    'success': True,
+                    'token': access_token,
+                    'uid': str(uid),
+                    'name': str(name or uid),
+                })
+            except urllib.error.HTTPError as e:
+                try:
+                    body = e.read().decode('utf-8', 'ignore')
+                except Exception:
+                    body = ''
+                print(f'Casdoor 登录失败: {e.code} {body[:200]}')
+                self.send_json(401, {'success': False, 'message': '用户名或密码错误'})
+            except Exception as e:
+                print(f'登录错误: {e}')
+                self.send_json(500, {'success': False, 'message': '登录服务异常'})
+            return
+
+        if self.path == '/api/auth/callback':
+            try:
+                data = self.read_body()
+                code = str(data.get('code', '')).strip()
+                verifier = str(data.get('code_verifier', '')).strip()
+                if not code:
+                    self.send_json(400, {'success': False, 'message': 'missing code'})
+                    return
+                if not CASDOOR_CLIENT_SECRET:
+                    self.send_json(500, {'success': False, 'message': 'server not configured'})
+                    return
+                result = casdoor_post_form('/api/login/oauth/access_token', {
+                    'grant_type': 'authorization_code',
+                    'client_id': CASDOOR_CLIENT_ID,
+                    'client_secret': CASDOOR_CLIENT_SECRET,
+                    'code': code,
+                    'redirect_uri': CASDOOR_REDIRECT_URI,
+                    'code_verifier': verifier,
+                })
+                access_token = result.get('access_token')
+                if not access_token:
+                    self.send_json(401, {'success': False, 'message': 'token exchange failed'})
+                    return
+                user = casdoor_userinfo(access_token)
+                uid = user.get('id') or user.get('uid') or user.get('sub')
+                name = user.get('displayName') or user.get('name')
+                self.send_json(200, {
+                    'success': True,
+                    'token': access_token,
+                    'uid': str(uid),
+                    'name': str(name or uid),
+                })
+            except Exception as e:
+                print(f'OAuth 回调错误: {e}')
+                self.send_json(500, {'success': False, 'message': 'oauth error'})
+            return
+
+        if self.path == '/saveScore':
+            try:
+                user = self.current_user()
+                if not user:
+                    self.send_json(401, {'success': False, 'message': '请先登录再提交成绩'})
+                    return
+                data = self.read_body()
+                score = max(int(data.get('score', 0)), 0)
+
+                try:
+                    rankings = self.load_rankings()
+                except (json.JSONDecodeError, OSError):
+                    rankings = []
+
+                rankings.append({
+                    'uid': user['uid'],
+                    'name': user['name'],
+                    'score': score,
+                    'date': today_str(),
+                })
+                self.save_rankings(rankings)
+
+                self.send_json(200, {'success': True})
+            except (json.JSONDecodeError, TypeError, ValueError) as e:
+                print(f'请求错误: {e}')
+                self.send_json(400, {'success': False})
+            except OSError as e:
+                print(f'错误: {e}')
+                self.send_json(500, {'success': False})
+            return
+
+        self.send_response(404)
+        self.end_headers()
+
+    def do_GET(self):
+        if self.path.split('?')[0] == '/getRankings':
+            try:
+                self.send_json(200, self.build_payload())
+            except Exception as e:
+                print(f'错误: {e}')
+                self.send_json(500, {'success': False})
+        else:
+            # 处理静态文件
+            super().do_GET()
+
+    def do_OPTIONS(self):
+        self.send_response(200)
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+        self.end_headers()
+
+
+if __name__ == '__main__':
+    port = 3001
+    server = HTTPServer(('127.0.0.1', port), GameHandler)
+    print(f'服务器运行在 http://127.0.0.1:{port}')
+    print('按 Ctrl+C 停止服务器')
+    server.serve_forever()

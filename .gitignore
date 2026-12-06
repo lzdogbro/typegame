@@ -1,0 +1,13 @@
+# 运行时数据（含学生姓名与成绩，不入库）
+score.json
+score.json.tmp
+
+# 含 client_secret 的启动脚本
+start.sh
+start.env
+
+# 日志与缓存
+*.log
+__pycache__/
+*.pyc
+.DS_Store
