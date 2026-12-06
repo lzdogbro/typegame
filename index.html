@@ -37,7 +37,7 @@
             </div>
             <div id="register_form" class="hidden">
                 <h2 class="login_title">注册新账号</h2>
-                <p class="login_tip">用户名用字母、数字、下划线，密码至少 8 位（不含空格）</p>
+                <p class="login_tip">用户名可用中文，或字母、数字、下划线；密码至少 8 位（不含空格）</p>
                 <input id="reg_username" type="text" placeholder="用户名" autocomplete="username">
                 <input id="reg_password" type="password" placeholder="密码（至少 8 位，无空格）" autocomplete="new-password">
                 <input id="reg_password2" type="password" placeholder="确认密码" autocomplete="new-password">
@@ -225,7 +225,7 @@
       var username = u.value.trim();
       var password = p.value;
       if (!username) { if (err) err.textContent = '请输入用户名'; return; }
-      if (!/^[A-Za-z0-9_.-]+$/.test(username)) { if (err) err.textContent = '用户名只能包含字母、数字、下划线或连字符'; return; }
+      if (!/^[A-Za-z0-9_.-]+$/.test(username) && !/[\u4e00-\u9fff]/.test(username)) { if (err) err.textContent = '用户名可用中文，或字母、数字、下划线、连字符'; return; }
       if (password.length < 8 || /\s/.test(password)) { if (err) err.textContent = '密码需为 8~64 位且不能包含空格'; return; }
       if (password !== p2.value) { if (err) err.textContent = '两次输入的密码不一致'; return; }
       btn.disabled = true;

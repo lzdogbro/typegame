@@ -13,6 +13,13 @@ import urllib.request
 import urllib.parse
 import urllib.error
 
+try:
+    import bcrypt
+    import pymysql
+except ImportError:  # 依赖未装时中文注册不可用，其他功能不受影响
+    bcrypt = None
+    pymysql = None
+
 SCORE_FILE = 'score.json'
 RANKING_LIMIT = 15
 MAX_NAME_LENGTH = 20
@@ -65,6 +72,62 @@ def casdoor_add_user(username, password):
         method='POST')
     with urllib.request.urlopen(req, timeout=10) as resp:
         return json.loads(resp.read().decode('utf-8'))
+
+
+def is_cjk(text):
+    return any('\u4e00' <= ch <= '\u9fff' for ch in text)
+
+
+def casdoor_db_config():
+    """读取 Casdoor 的 MySQL 连接配置（直写 casdoor.user 建中文名账号用）。"""
+    cfg = {}
+    try:
+        with open('/www/wwwroot/casdoor/conf/app.conf', encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if '=' in line and not line.startswith('#'):
+                    k, v = line.split('=', 1)
+                    cfg[k.strip()] = v.strip()
+    except OSError:
+        return None
+    m = re.match(r'([^:]+):([^@]+)@tcp\(([^:)]+):(\d+)\)', cfg.get('dataSourceName', ''))
+    if not m:
+        return None
+    # 容器内地址换成宿主机端口映射（hoj-mysql:3306 -> 127.0.0.1:3391）
+    return {
+        'user': m.group(1),
+        'password': m.group(2),
+        'database': cfg.get('dbName', 'casdoor'),
+    }
+
+
+def casdoor_create_cjk_user(name, password):
+    """含汉字的用户名直写 casdoor.user（Casdoor 的 add-user 拒绝非 ASCII）。"""
+    if not bcrypt or not pymysql:
+        raise RuntimeError('中文注册依赖未安装')
+    conf = casdoor_db_config()
+    if not conf:
+        raise RuntimeError('读取 Casdoor 数据库配置失败')
+    conn = pymysql.connect(
+        host='127.0.0.1', port=3391,
+        user=conf['user'], password=conf['password'],
+        database=conf['database'], charset='utf8mb4', autocommit=True)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) FROM `user` WHERE owner=%s AND name=%s",
+                        (CASDOOR_ORGANIZATION, name))
+            if cur.fetchone()[0]:
+                raise ValueError('该用户名已被注册')
+            uid = str(uuid.uuid4())
+            pwd_hash = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt(rounds=10)).decode('utf-8')
+            cur.execute(
+                "INSERT INTO `user` (owner, name, id, display_name, type, password,"
+                " password_type, signup_application, is_admin, created_time, updated_time)"
+                " VALUES (%s,%s,%s,%s,'normal',%s,'bcrypt',%s,0,NOW(),NOW())",
+                (CASDOOR_ORGANIZATION, name, uid, name, pwd_hash, CASDOOR_SIGNUP_APPLICATION))
+            return uid
+    finally:
+        conn.close()
 
 
 def casdoor_password_login(username, password):
@@ -220,23 +283,38 @@ class GameHandler(SimpleHTTPRequestHandler):
                 if not username:
                     self.send_json(400, {'success': False, 'message': '请输入用户名'})
                     return
-                if not USERNAME_PATTERN.fullmatch(username):
-                    self.send_json(400, {'success': False, 'message': '用户名只能包含字母、数字、下划线或连字符'})
+                if len(username) > 32:
+                    self.send_json(400, {'success': False, 'message': '用户名不能超过 32 个字符'})
                     return
                 if len(password) < 8 or len(password) > 64 or ' ' in password:
                     self.send_json(400, {'success': False, 'message': '密码需为 8~64 位且不能包含空格'})
                     return
-                if not CASDOOR_CLIENT_SECRET:
-                    self.send_json(500, {'success': False, 'message': 'server not configured'})
-                    return
-                result = casdoor_add_user(username, password)
-                if str(result.get('status', '')).lower() != 'ok':
-                    msg = str(result.get('msg', ''))
-                    if 'exist' in msg.lower():
-                        self.send_json(409, {'success': False, 'message': '该用户名已被注册'})
-                    else:
-                        self.send_json(400, {'success': False, 'message': msg or '注册失败'})
-                    return
+                if is_cjk(username):
+                    # 含汉字：直写 Casdoor 用户表
+                    try:
+                        casdoor_create_cjk_user(username, password)
+                    except ValueError as e:
+                        self.send_json(409, {'success': False, 'message': str(e)})
+                        return
+                    except Exception as e:
+                        print(f'中文注册失败: {e}')
+                        self.send_json(500, {'success': False, 'message': '注册服务异常'})
+                        return
+                else:
+                    if not USERNAME_PATTERN.fullmatch(username):
+                        self.send_json(400, {'success': False, 'message': '用户名只能包含字母、数字、下划线或连字符，或使用纯中文名'})
+                        return
+                    if not CASDOOR_CLIENT_SECRET:
+                        self.send_json(500, {'success': False, 'message': 'server not configured'})
+                        return
+                    result = casdoor_add_user(username, password)
+                    if str(result.get('status', '')).lower() != 'ok':
+                        msg = str(result.get('msg', ''))
+                        if 'exist' in msg.lower():
+                            self.send_json(409, {'success': False, 'message': '该用户名已被注册'})
+                        else:
+                            self.send_json(400, {'success': False, 'message': msg or '注册失败'})
+                        return
                 # 注册成功，直接登录
                 login_result = casdoor_password_login(username, password)
                 access_token = login_result.get('access_token')
