@@ -68,17 +68,25 @@ function recordBest(interval, score) {
     }
 }
 
+// 最高可玩的难度索引：逐档看「前一档是否达到 150 分」，取最高的满足档。
+// 这样只要某一档解锁，它以下的所有难度都一并解锁（不会出现「困难能玩、赵老师反而锁着」）。
+function highestUnlockedIdx() {
+    const user = window.PyAuth ? window.PyAuth.getUser() : null;
+    if (!user) return 2; // 未登录只能玩 入门/上手/简单（索引 0~2）
+    let highest = 2;
+    for (let i = 3; i < DIFFICULTY_RULES.length; i++) {
+        const prev = DIFFICULTY_RULES[i - 1];
+        const best = loadBestScores()[prev.value] || 0;
+        if (best >= 150) highest = i;
+    }
+    return highest;
+}
+
 function isLevelUnlocked(idx) {
     const rule = DIFFICULTY_RULES[idx];
     if (!rule) return false;
     if (!rule.needLogin) return true;
-    const user = window.PyAuth ? window.PyAuth.getUser() : null;
-    if (!user) return false;
-    // 中等及以上都需要前一档达到满分的 50%（归一化 150 分）
-    const prev = DIFFICULTY_RULES[idx - 1];
-    if (!prev) return true;
-    const best = loadBestScores()[prev.value] || 0;
-    return best >= 150; // 归一化满分 300 的 50%
+    return idx <= highestUnlockedIdx();
 }
 
 function levelLockedMessage(idx) {
