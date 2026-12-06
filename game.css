@@ -1310,3 +1310,28 @@ body::before{
     margin-left: 6px;
     white-space: nowrap;
 }
+
+/* navbar 内嵌 HUD（游戏时显示） */
+.nav_hud {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+body.menu_screen .nav_hud { display: none; }
+.nav_hud_item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    background: #fff;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 13px;
+    color: #8a6d3b;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .06);
+    white-space: nowrap;
+}
+.nav_hud_item b {
+    font-size: 18px;
+    color: #e65100;
+    font-family: ui-monospace, Menlo, monospace;
+}

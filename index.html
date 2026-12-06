@@ -11,6 +11,10 @@
 <body class="menu_screen">
     <header class="navbar">
         <div class="nav_brand">🍍 菠萝打字</div>
+        <div id="nav_hud" class="nav_hud">
+            <span class="nav_hud_item">倒计时 <b id="time">60</b></span>
+            <span class="nav_hud_item">分数 <b id="score">0</b></span>
+        </div>
         <div class="nav_actions">
             <button id="rank_btn" class="nav_btn" type="button">排行榜</button>
             <button id="login_btn" class="nav_btn primary" type="button">登录</button>
@@ -19,17 +23,6 @@
             <button id="logout_btn" class="nav_btn" type="button" style="display:none">退出</button>
         </div>
     </header>
-    <div class="info">
-        <div id="time_box" class="hud_card">
-            <span class="hud_label">倒计时</span>
-            <span id="time" class="hud_value">60</span>
-        </div>
-        <div class="hud_title">菠萝打字训练场</div>
-        <div id="score_box" class="hud_card">
-            <span class="hud_label">分数</span>
-            <span id="score" class="hud_value">0</span>
-        </div>
-    </div>
     <div id="login_modal" class="login_modal hidden">
         <div class="login_box">
             <span id="login_close" class="close_btn">&times;</span>
