@@ -120,7 +120,10 @@ function init() {
         }
     }
     if (auth) {
-        if (loginBtn) loginBtn.addEventListener("click", function () { auth.login(); });
+        if (loginBtn) loginBtn.addEventListener("click", function () {
+            auth.login();
+            if (window.switchAuthTab) window.switchAuthTab(false);
+        });
         if (logoutBtn) logoutBtn.addEventListener("click", function () { auth.logout(); });
     }
     window.refreshAuthUI = refreshAuthUI;
