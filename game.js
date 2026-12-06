@@ -647,20 +647,46 @@ function endGame() {
     clearGameTimers();
     cleanupCircles();
 
+    const finalScore = normalizeScore(gameState.dropInterval, gameState.score);
     alert("时间到！游戏结束!");
-    alert(`您的得分为${gameState.score}分,再接再厉！`);
+    alert(`您的得分为 ${finalScore} 分，再接再厉！`);
 
-    recordBest(gameState.dropInterval, normalizeScore(gameState.dropInterval, gameState.score));
+    recordBest(gameState.dropInterval, finalScore);
     if (window.refreshDifficultyLocks) window.refreshDifficultyLocks();
 
     const user = window.PyAuth ? window.PyAuth.getUser() : null;
-    if (user) {
-        saveScore(gameState.score);
-    } else if (window.PyAuth && confirm("登录后才能把成绩记入排行榜，现在去登录吗？")) {
-        window.PyAuth.login();
-    } else {
-        resetGameToMenu();
+    if (!user) {
+        if (window.PyAuth && confirm("登录后才能把成绩记入排行榜，现在去登录吗？")) {
+            window.PyAuth.login();
+        } else {
+            resetGameToMenu();
+        }
+        return;
     }
+
+    // 登录后先判断能否上榜，再询问是否上榜
+    fetch('/getRankings')
+        .then((response) => response.json())
+        .then((data) => {
+            const rankings = Array.isArray(data.rankings) ? data.rankings : [];
+            const limit = RANKING_LIMIT;
+            const last = rankings.length >= limit ? rankings[limit - 1].score : 0;
+            const canRank = rankings.length < limit || finalScore > last;
+            if (!canRank) {
+                alert(`你的成绩 ${finalScore} 分暂未进入排行榜前 ${limit} 名，继续加油！`);
+                resetGameToMenu();
+                return;
+            }
+            if (confirm(`你的成绩 ${finalScore} 分可以进入排行榜前 ${limit} 名，要上榜吗？`)) {
+                saveScore(gameState.score);
+            } else {
+                resetGameToMenu();
+            }
+        })
+        .catch(() => {
+            // 排行榜获取失败时不阻塞，直接提交
+            saveScore(gameState.score);
+        });
 }
 
 // 保存分数（需要登录，成绩与账号绑定）
