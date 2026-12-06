@@ -1171,3 +1171,37 @@ body::before{
 .login_err { color: #e74c3c; font-size: 13px; min-height: 18px; margin: 8px 0 0; }
 .login_reg { color: #999; font-size: 13px; margin: 14px 0 0; text-align: center; }
 .login_reg a { color: #f59e0b; font-weight: 600; }
+
+/* ===== 倒置菠萝（首页 hero_mascot） ===== */
+.hero_mascot .pineapple_body {
+    position: absolute;
+    left: 50%;
+    top: 36px;
+    width: 132px;
+    height: 118px;
+    transform: translateX(-50%);
+    border-radius: 48% 48% 44% 44%;
+    background: linear-gradient(135deg, #ffe082 0%, #ffb300 55%, #f57c00 100%);
+    box-shadow: inset -10px -12px 0 rgba(180, 80, 0, .18), 0 12px 20px rgba(92, 68, 44, .14);
+}
+.hero_mascot .pineapple_body::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background:
+        repeating-linear-gradient(45deg, transparent 0 16px, rgba(180, 80, 0, .22) 16px 18px),
+        repeating-linear-gradient(-45deg, transparent 0 16px, rgba(180, 80, 0, .22) 16px 18px);
+}
+/* 倒置：叶子在果实下方，尖朝下 */
+.hero_mascot .pineapple_leaf {
+    position: absolute;
+    bottom: -42px;
+    width: 28px;
+    height: 52px;
+    background: linear-gradient(180deg, #2e7d32, #81c784);
+    clip-path: polygon(50% 100%, 0 0, 100% 0);
+}
+.hero_mascot .pineapple_leaf.l1 { left: 16px; transform: rotate(-20deg); }
+.hero_mascot .pineapple_leaf.l2 { left: 50%; transform: translateX(-50%); height: 62px; }
+.hero_mascot .pineapple_leaf.l3 { right: 16px; transform: rotate(20deg); }
