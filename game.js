@@ -89,6 +89,18 @@ const letterArr = [
     "-", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "."
 ];
 
+// 打错字的扣分（按难度递增；漏球固定 -1 不变）
+const PENALTY_BY_DROP_INTERVAL = {
+    3500: 1,   // 入门
+    2600: 1,   // 上手
+    1750: 1,   // 简单
+    1100: 2,   // 中等
+    900: 3,    // 赵老师
+    700: 3,    // 困难
+    600: 3,    // 团子老师
+    500: 3     // 地狱
+};
+
 // 前 3 档（入门/上手/简单）只用字母和数字，不生成特殊符号球
 const simpleLetterArr = letterArr.filter((c) => /^[a-z0-9]$/.test(c));
 
@@ -546,7 +558,7 @@ function handleKeyDown(e) {
         return;
     }
 
-    addScore(-1);
+    addScore(-(PENALTY_BY_DROP_INTERVAL[gameState.dropInterval] || 1));
 }
 
 // 加载排行榜（总榜 + 最近一个月）
