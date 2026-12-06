@@ -153,6 +153,7 @@ const gameState = {
     dropInterval: 1750,
     isStarting: false,
     isRunning: false,
+    session: 0,
     timers: {
         clock: null,
         spawner: null,
@@ -226,13 +227,21 @@ function init() {
             logoutBtn.style.display = "none";
             userLabel.style.display = "none";
         }
+        updateLogoutLabel();
     }
     if (auth) {
         if (loginBtn) loginBtn.addEventListener("click", function () {
             auth.login();
             if (window.switchAuthTab) window.switchAuthTab(false);
         });
-        if (logoutBtn) logoutBtn.addEventListener("click", function () { auth.logout(); });
+        if (logoutBtn) logoutBtn.addEventListener("click", function () {
+            // 游戏进行中：「退出」先退出本局，不退出登录
+            if (gameState.isStarting || gameState.isRunning) {
+                quitGame();
+                return;
+            }
+            auth.logout();
+        });
     }
     window.refreshAuthUI = function () {
         refreshAuthUI();
@@ -313,34 +322,46 @@ function handleDifficultyClick(e) {
 
     gameState.dropInterval = selectedInterval;
     gameState.isStarting = true;
+    gameState.session += 1;
+    const session = gameState.session;
     document.body.classList.remove("menu_screen");
     document.body.classList.add("game_screen");
     elements.cover.classList.add("anime2");
 
-    setTimeout(countdown, 500);
+    setTimeout(function () { countdown(session); }, 500);
 }
 
-// 游戏开始前的倒计时
-function countdown() {
+// 游戏开始前的倒计时（session 令牌失效即中止，防止退出后又被拉进游戏）
+function countdown(session) {
+    if (session !== gameState.session) return;
     setTimeout(function () {
+        if (session !== gameState.session) return;
         elements.ready.classList.add("anime2");
 
         elements.countdowns.forEach((countdownEle, index) => {
             setTimeout(function () {
+                if (session !== gameState.session) return;
                 countdownEle.classList.add("anime2");
             }, 1000 * (index + 1));
         });
 
-        elements.countdowns[elements.countdowns.length - 1].addEventListener("animationend", function () {
-            setTimeout(startGame, 500);
+        const lastCountdown = elements.countdowns[elements.countdowns.length - 1];
+        lastCountdown.addEventListener("animationend", function () {
+            if (session !== gameState.session) return;
+            setTimeout(function () {
+                if (session !== gameState.session) return;
+                startGame();
+            }, 500);
         }, { once: true });
     }, 500);
 }
 
 // 开始游戏
 function startGame() {
+    if (!gameState.isStarting) return; // 已退出本局
     gameState.isStarting = false;
     gameState.isRunning = true;
+    updateLogoutLabel();
     gameState.timeLeft = GAME_DURATION;
     gameState.score = 0;
     renderScore();
@@ -372,6 +393,7 @@ function clearGameTimers() {
 }
 
 function resetGameToMenu() {
+    gameState.session += 1; // 作废未执行的倒计时回调
     gameState.isStarting = false;
     gameState.isRunning = false;
     gameState.timeLeft = GAME_DURATION;
@@ -393,6 +415,23 @@ function resetGameToMenu() {
     elements.mascotBubble.textContent = "准备接球！";
     document.body.classList.remove("game_screen");
     document.body.classList.add("menu_screen");
+    updateLogoutLabel();
+}
+
+// 退出按钮文案：游戏中显示「退出游戏」，菜单显示「退出」
+function updateLogoutLabel() {
+    const btn = document.getElementById("logout_btn");
+    if (!btn) return;
+    const inGame = gameState.isStarting || gameState.isRunning;
+    btn.textContent = inGame ? "退出游戏" : "退出";
+}
+
+// 游戏中退出本局：回菜单，不退出登录，本局成绩不记录
+function quitGame() {
+    resetGameToMenu();
+    if (window.PyAuth && window.PyAuth.getUser()) {
+        alert("已退出本局，本局成绩不记录。");
+    }
 }
 
 function renderScore() {
@@ -653,6 +692,7 @@ function endGame() {
     }
 
     gameState.isRunning = false;
+    updateLogoutLabel();
     clearGameTimers();
     cleanupCircles();
 
