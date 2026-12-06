@@ -33,24 +33,24 @@
     <div id="login_modal" class="login_modal hidden">
         <div class="login_box">
             <span id="login_close" class="close_btn">&times;</span>
-            <div class="auth_tabs">
-                <button id="tab_login" class="auth_tab active" type="button">登录</button>
-                <button id="tab_register" class="auth_tab" type="button">注册</button>
-            </div>
             <div id="login_form">
+                <h2 class="login_title">登录菠萝打字</h2>
                 <p class="login_tip">使用菠萝学堂账号登录，与 OJ 同一套账号密码</p>
                 <input id="login_username" type="text" placeholder="用户名" autocomplete="username">
                 <input id="login_password" type="password" placeholder="密码" autocomplete="current-password">
                 <button id="login_submit" type="button">登 录</button>
                 <p class="login_err" id="login_err"></p>
+                <p class="login_switch">还没有账号？<a href="javascript:void(0)" id="to_register">立即注册</a></p>
             </div>
             <div id="register_form" class="hidden">
+                <h2 class="login_title">注册新账号</h2>
                 <p class="login_tip">用户名用字母、数字、下划线，密码至少 8 位（不含空格）</p>
                 <input id="reg_username" type="text" placeholder="用户名" autocomplete="username">
                 <input id="reg_password" type="password" placeholder="密码（至少 8 位，无空格）" autocomplete="new-password">
                 <input id="reg_password2" type="password" placeholder="确认密码" autocomplete="new-password">
                 <button id="register_submit" type="button">注册并登录</button>
                 <p class="login_err" id="reg_err"></p>
+                <p class="login_switch">已有账号？<a href="javascript:void(0)" id="to_login">去登录</a></p>
             </div>
         </div>
     </div>

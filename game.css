@@ -1275,3 +1275,9 @@ body::before{
     grid-template-columns: minmax(112px, 150px) minmax(180px, 1fr) minmax(112px, 150px);
 }
 .cover { padding-top: calc(clamp(14px, 3vh, 30px) + 66px); }
+
+/* 登录/注册弹窗底部切换链接 */
+.login_title { margin: 0 0 6px; font-size: 20px; }
+.login_switch { color: #999; font-size: 13px; margin: 14px 0 0; text-align: center; }
+.login_switch a { color: #f59e0b; font-weight: 600; text-decoration: none; }
+.login_switch a:hover { text-decoration: underline; }

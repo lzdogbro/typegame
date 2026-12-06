@@ -162,8 +162,10 @@ function init() {
         if (le) le.textContent = "";
         if (re) re.textContent = "";
     }
-    if (tabLogin) tabLogin.addEventListener("click", function () { switchTab(false); });
-    if (tabRegister) tabRegister.addEventListener("click", function () { switchTab(true); });
+    const toRegister = document.getElementById("to_register");
+    const toLogin = document.getElementById("to_login");
+    if (toRegister) toRegister.addEventListener("click", function () { switchTab(true); });
+    if (toLogin) toLogin.addEventListener("click", function () { switchTab(false); });
     window.switchAuthTab = switchTab;
     const registerBtn = document.getElementById("register_btn");
     if (registerBtn) {
