@@ -137,8 +137,10 @@ class GameHandler(SimpleHTTPRequestHandler):
 
             if name:
                 valid_rankings.append({
+                    'uid': str(item.get('uid') or ''),
                     'name': name,
                     'score': score,
+                    'difficulty': str(item.get('difficulty') or '')[:20],
                     'date': normalize_date(item.get('date')),
                 })
 
@@ -158,7 +160,8 @@ class GameHandler(SimpleHTTPRequestHandler):
         seen = set()
         result = []
         for item in rankings:
-            key = item.get('uid') or item['name']
+            # 同名只保留最高分（历史数据无 uid，按名字合并最稳）
+            key = item['name']
             if key in seen:
                 continue
             seen.add(key)
