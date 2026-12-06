@@ -618,6 +618,7 @@ function endGame() {
     alert(`您的得分为${gameState.score}分,再接再厉！`);
 
     recordBest(gameState.dropInterval, gameState.score);
+    if (window.refreshDifficultyLocks) window.refreshDifficultyLocks();
 
     const user = window.PyAuth ? window.PyAuth.getUser() : null;
     if (user) {
