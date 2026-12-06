@@ -29,13 +29,25 @@
     <div id="login_modal" class="login_modal hidden">
         <div class="login_box">
             <span id="login_close" class="close_btn">&times;</span>
-            <h2>登录菠萝打字</h2>
-            <p class="login_tip">使用菠萝学堂账号登录，与 OJ 同一套账号密码</p>
-            <input id="login_username" type="text" placeholder="用户名" autocomplete="username">
-            <input id="login_password" type="password" placeholder="密码" autocomplete="current-password">
-            <button id="login_submit" type="button">登 录</button>
-            <p class="login_err" id="login_err"></p>
-            <p class="login_reg">还没有账号？<a href="https://oj.lzdogbro.top" target="_blank" rel="noopener">去菠萝 OJ 注册</a>后回来登录</p>
+            <div class="auth_tabs">
+                <button id="tab_login" class="auth_tab active" type="button">登录</button>
+                <button id="tab_register" class="auth_tab" type="button">注册</button>
+            </div>
+            <div id="login_form">
+                <p class="login_tip">使用菠萝学堂账号登录，与 OJ 同一套账号密码</p>
+                <input id="login_username" type="text" placeholder="用户名" autocomplete="username">
+                <input id="login_password" type="password" placeholder="密码" autocomplete="current-password">
+                <button id="login_submit" type="button">登 录</button>
+                <p class="login_err" id="login_err"></p>
+            </div>
+            <div id="register_form" class="hidden">
+                <p class="login_tip">用户名用字母、数字、下划线，密码至少 8 位（不含空格）</p>
+                <input id="reg_username" type="text" placeholder="用户名" autocomplete="username">
+                <input id="reg_password" type="password" placeholder="密码（至少 8 位，无空格）" autocomplete="new-password">
+                <input id="reg_password2" type="password" placeholder="确认密码" autocomplete="new-password">
+                <button id="register_submit" type="button">注册并登录</button>
+                <p class="login_err" id="reg_err"></p>
+            </div>
         </div>
     </div>
     <div id="rank_modal" class="rank_modal hidden">
@@ -195,6 +207,46 @@
           if (window.refreshAuthUI) window.refreshAuthUI();
         } else {
           if (err) err.textContent = (d && d.message) || '登录失败';
+        }
+      }).catch(function () {
+        btn.disabled = false;
+        if (err) err.textContent = '网络错误，请重试';
+      });
+    }
+  };
+
+  // 注册：用户名 + 密码 → 后端调 Casdoor signup，成功后自动登录
+  window.PyRegister = {
+    submit: function () {
+      var u = document.getElementById('reg_username');
+      var p = document.getElementById('reg_password');
+      var p2 = document.getElementById('reg_password2');
+      var btn = document.getElementById('register_submit');
+      var err = document.getElementById('reg_err');
+      if (!u || !p || !p2) return;
+      var username = u.value.trim();
+      var password = p.value;
+      if (!username) { if (err) err.textContent = '请输入用户名'; return; }
+      if (!/^[A-Za-z0-9_.-]+$/.test(username)) { if (err) err.textContent = '用户名只能包含字母、数字、下划线或连字符'; return; }
+      if (password.length < 8 || /\s/.test(password)) { if (err) err.textContent = '密码需为 8~64 位且不能包含空格'; return; }
+      if (password !== p2.value) { if (err) err.textContent = '两次输入的密码不一致'; return; }
+      btn.disabled = true;
+      if (err) err.textContent = '';
+      fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: username, password: password })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        btn.disabled = false;
+        if (d && d.success) {
+          if (d.token) {
+            localStorage.setItem('py_token', d.token);
+            localStorage.setItem('py_user', JSON.stringify({ uid: d.uid, name: d.name }));
+          }
+          document.getElementById('login_modal').classList.add('hidden');
+          if (window.refreshAuthUI) window.refreshAuthUI();
+        } else {
+          if (err) err.textContent = (d && d.message) || '注册失败';
         }
       }).catch(function () {
         btn.disabled = false;

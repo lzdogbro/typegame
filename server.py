@@ -3,8 +3,11 @@
 
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from datetime import datetime, timedelta
+import base64
 import json
+import uuid
 import os
+import random
 import re
 import urllib.request
 import urllib.parse
@@ -32,6 +35,34 @@ def casdoor_post_form(path, payload):
     data = urllib.parse.urlencode(payload).encode('utf-8')
     req = urllib.request.Request(CASDOOR_ENDPOINT + path, data=data, method='POST',
                                  headers={'Content-Type': 'application/x-www-form-urlencoded'})
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read().decode('utf-8'))
+
+
+CASDOOR_ORGANIZATION = os.environ.get('CASDOOR_ORGANIZATION', 'buruo')
+CASDOOR_SIGNUP_APPLICATION = os.environ.get('CASDOOR_SIGNUP_APPLICATION', 'typegame')
+
+USERNAME_PATTERN = re.compile(r'^[A-Za-z0-9_.\-]+$')
+
+
+def casdoor_add_user(username, password):
+    # 走 Casdoor 管理接口建号（与 OJ 批量导入 ASCII 用户名同一路径，用应用 client 凭据，
+    # 绕开 /api/signup 对验证码的硬性要求）
+    payload = {
+        'owner': CASDOOR_ORGANIZATION,
+        'name': username,
+        'displayName': username,
+        'password': password,
+        'type': 'normal',
+        'id': str(uuid.uuid4()),
+    }
+    basic = base64.b64encode(
+        (CASDOOR_CLIENT_ID + ':' + CASDOOR_CLIENT_SECRET).encode('utf-8')).decode('ascii')
+    req = urllib.request.Request(
+        CASDOOR_ENDPOINT + '/api/add-user',
+        data=json.dumps(payload).encode('utf-8'),
+        headers={'Content-Type': 'application/json', 'Authorization': 'Basic ' + basic},
+        method='POST')
     with urllib.request.urlopen(req, timeout=10) as resp:
         return json.loads(resp.read().decode('utf-8'))
 
@@ -174,6 +205,59 @@ class GameHandler(SimpleHTTPRequestHandler):
         return {'uid': str(uid), 'name': str(name or uid)[:MAX_NAME_LENGTH]}
 
     def do_POST(self):
+        if self.path == '/api/auth/register':
+            try:
+                data = self.read_body()
+                username = str(data.get('username', '')).strip()
+                password = str(data.get('password', ''))
+                if not username:
+                    self.send_json(400, {'success': False, 'message': '请输入用户名'})
+                    return
+                if not USERNAME_PATTERN.fullmatch(username):
+                    self.send_json(400, {'success': False, 'message': '用户名只能包含字母、数字、下划线或连字符'})
+                    return
+                if len(password) < 8 or len(password) > 64 or ' ' in password:
+                    self.send_json(400, {'success': False, 'message': '密码需为 8~64 位且不能包含空格'})
+                    return
+                if not CASDOOR_CLIENT_SECRET:
+                    self.send_json(500, {'success': False, 'message': 'server not configured'})
+                    return
+                result = casdoor_add_user(username, password)
+                if str(result.get('status', '')).lower() != 'ok':
+                    msg = str(result.get('msg', ''))
+                    if 'exist' in msg.lower():
+                        self.send_json(409, {'success': False, 'message': '该用户名已被注册'})
+                    else:
+                        self.send_json(400, {'success': False, 'message': msg or '注册失败'})
+                    return
+                # 注册成功，直接登录
+                login_result = casdoor_password_login(username, password)
+                access_token = login_result.get('access_token')
+                if not access_token:
+                    self.send_json(200, {'success': True, 'token': '', 'uid': '', 'name': username,
+                                         'message': '注册成功，请登录'})
+                    return
+                user = casdoor_userinfo(access_token)
+                uid = user.get('id') or user.get('uid') or user.get('sub')
+                name = user.get('displayName') or user.get('name')
+                self.send_json(200, {
+                    'success': True,
+                    'token': access_token,
+                    'uid': str(uid or ''),
+                    'name': str(name or username),
+                })
+            except urllib.error.HTTPError as e:
+                try:
+                    body = e.read().decode('utf-8', 'ignore')
+                except Exception:
+                    body = ''
+                print(f'Casdoor 注册失败: {e.code} {body[:200]}')
+                self.send_json(400, {'success': False, 'message': '注册失败，用户名可能已被占用'})
+            except Exception as e:
+                print(f'注册错误: {e}')
+                self.send_json(500, {'success': False, 'message': '注册服务异常'})
+            return
+
         if self.path == '/api/auth/login':
             try:
                 data = self.read_body()

@@ -146,6 +146,28 @@ function init() {
             if (e.target === loginModal) loginModal.classList.add("hidden");
         });
     }
+    // 登录/注册页签
+    const tabLogin = document.getElementById("tab_login");
+    const tabRegister = document.getElementById("tab_register");
+    const loginForm = document.getElementById("login_form");
+    const registerForm = document.getElementById("register_form");
+    function switchTab(showRegister) {
+        if (!loginForm || !registerForm) return;
+        loginForm.classList.toggle("hidden", showRegister);
+        registerForm.classList.toggle("hidden", !showRegister);
+        if (tabLogin) tabLogin.classList.toggle("active", !showRegister);
+        if (tabRegister) tabRegister.classList.toggle("active", showRegister);
+        const le = document.getElementById("login_err");
+        const re = document.getElementById("reg_err");
+        if (le) le.textContent = "";
+        if (re) re.textContent = "";
+    }
+    if (tabLogin) tabLogin.addEventListener("click", function () { switchTab(false); });
+    if (tabRegister) tabRegister.addEventListener("click", function () { switchTab(true); });
+    const registerSubmit = document.getElementById("register_submit");
+    if (registerSubmit && window.PyRegister) {
+        registerSubmit.addEventListener("click", function () { window.PyRegister.submit(); });
+    }
     refreshAuthUI();
 }
 
