@@ -74,9 +74,7 @@ function isLevelUnlocked(idx) {
     if (!rule.needLogin) return true;
     const user = window.PyAuth ? window.PyAuth.getUser() : null;
     if (!user) return false;
-    // 困难及以上（value <= 700）需要前一档达到满分的 50%（归一化 150 分）；
-    // 中等 / 赵老师登录即可玩
-    if (rule.value > 700) return true;
+    // 中等及以上都需要前一档达到满分的 50%（归一化 150 分）
     const prev = DIFFICULTY_RULES[idx - 1];
     if (!prev) return true;
     const best = loadBestScores()[prev.value] || 0;
