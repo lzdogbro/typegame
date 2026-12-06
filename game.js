@@ -632,11 +632,7 @@ function displayRankings(listElement, rankings, emptyMessage) {
         rankDate.textContent = item.date || '';
         rankScore.textContent = `${item.score}分`;
 
-        const rankDifficulty = document.createElement('span');
-        rankDifficulty.className = 'rank_difficulty';
-        rankDifficulty.textContent = item.difficulty || '';
-
-        rankItem.append(rankIndex, rankName, rankDifficulty, rankDate, rankScore);
+        rankItem.append(rankIndex, rankName, rankDate, rankScore);
         listElement.appendChild(rankItem);
     });
 }
