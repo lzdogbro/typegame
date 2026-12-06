@@ -173,13 +173,16 @@ function init() {
     function refreshAuthUI() {
         const user = auth ? auth.getUser() : null;
         if (!loginBtn || !logoutBtn || !userLabel) return;
+        const registerBtn = document.getElementById("register_btn");
         if (user) {
             loginBtn.style.display = "none";
+            if (registerBtn) registerBtn.style.display = "none";
             logoutBtn.style.display = "";
             userLabel.style.display = "";
             userLabel.textContent = user.name;
         } else {
             loginBtn.style.display = "";
+            if (registerBtn) registerBtn.style.display = "";
             logoutBtn.style.display = "none";
             userLabel.style.display = "none";
         }
