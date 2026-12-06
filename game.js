@@ -164,6 +164,14 @@ function init() {
     }
     if (tabLogin) tabLogin.addEventListener("click", function () { switchTab(false); });
     if (tabRegister) tabRegister.addEventListener("click", function () { switchTab(true); });
+    window.switchAuthTab = switchTab;
+    const registerBtn = document.getElementById("register_btn");
+    if (registerBtn) {
+        registerBtn.addEventListener("click", function () {
+            if (auth) auth.login();
+            if (window.switchAuthTab) window.switchAuthTab(true);
+        });
+    }
     const registerSubmit = document.getElementById("register_submit");
     if (registerSubmit && window.PyRegister) {
         registerSubmit.addEventListener("click", function () { window.PyRegister.submit(); });

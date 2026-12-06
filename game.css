@@ -1232,3 +1232,46 @@ body::before{
 #login_form.hidden {
     display: none;
 }
+
+/* ===== 顶部导航条 ===== */
+.navbar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px clamp(16px, 4vw, 40px);
+    background: rgba(255, 248, 235, .92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(0, 0, 0, .06);
+}
+.nav_brand {
+    font-size: 17px;
+    font-weight: 800;
+    color: #5d4037;
+    letter-spacing: .5px;
+}
+.nav_actions { display: flex; align-items: center; gap: 10px; }
+.nav_btn {
+    padding: 8px 16px;
+    border: 0;
+    border-radius: 999px;
+    background: #fff;
+    color: #5d4037;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
+    transition: background .2s, color .2s, transform .15s;
+}
+.nav_btn:hover { background: #ffb800; color: #fff; transform: translateY(-1px); }
+.nav_btn.primary { background: #ffb800; color: #fff; }
+.nav_btn.primary:hover { background: #f59e0b; }
+
+/* info 下移到导航条下方，改为三列 */
+.info {
+    top: 74px;
+    grid-template-columns: minmax(112px, 150px) minmax(180px, 1fr) minmax(112px, 150px);
+}
+.cover { padding-top: calc(clamp(14px, 3vh, 30px) + 66px); }

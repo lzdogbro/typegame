@@ -9,6 +9,16 @@
     <link rel="stylesheet" href="./game.css">
 </head>
 <body class="menu_screen">
+    <header class="navbar">
+        <div class="nav_brand">🍍 菠萝打字</div>
+        <div class="nav_actions">
+            <button id="rank_btn" class="nav_btn" type="button">排行榜</button>
+            <button id="login_btn" class="nav_btn primary" type="button">登录</button>
+            <button id="register_btn" class="nav_btn" type="button">注册</button>
+            <span id="user_label" class="user_label" style="display:none"></span>
+            <button id="logout_btn" class="nav_btn" type="button" style="display:none">退出</button>
+        </div>
+    </header>
     <div class="info">
         <div id="time_box" class="hud_card">
             <span class="hud_label">倒计时</span>
@@ -18,12 +28,6 @@
         <div id="score_box" class="hud_card">
             <span class="hud_label">分数</span>
             <span id="score" class="hud_value">0</span>
-        </div>
-        <button id="rank_btn" class="rank_btn">排行榜</button>
-        <div id="auth_area" class="auth_area">
-            <button id="login_btn" class="rank_btn" type="button">登录</button>
-            <span id="user_label" class="user_label" style="display:none"></span>
-            <button id="logout_btn" class="rank_btn" type="button" style="display:none">退出</button>
         </div>
     </div>
     <div id="login_modal" class="login_modal hidden">
