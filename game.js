@@ -53,7 +53,7 @@ const elements = {
     difficultyButtons: document.querySelectorAll(".difficult"),
     rankButton: document.getElementById("rank_btn"),
     rankModal: document.getElementById("rank_modal"),
-    rankCloseButton: document.querySelector(".close_btn"),
+    rankCloseButton: document.querySelector("#rank_modal .close_btn"),
     rankList: document.getElementById("rank_list"),
     rankListRecent: document.getElementById("rank_list_recent"),
     scoreFeedback: document.getElementById("score_feedback"),
