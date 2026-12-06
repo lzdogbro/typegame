@@ -47,6 +47,15 @@ function fullScoreOf(rule) {
     return Math.floor(60000 / rule.value) * rule.score;
 }
 
+// 把原始得分归一化到 0~300（得分 / 满分 × 300），让不同难度可横向比较
+function normalizeScore(interval, rawScore) {
+    const rule = DIFFICULTY_RULES.find((r) => r.value === interval);
+    if (!rule) return Math.max(0, Math.min(300, Math.round(rawScore)));
+    const full = fullScoreOf(rule);
+    if (full <= 0) return 0;
+    return Math.max(0, Math.min(300, Math.round((rawScore * 300) / full)));
+}
+
 function loadBestScores() {
     try { return JSON.parse(localStorage.getItem('py_best') || '{}'); } catch (e) { return {}; }
 }
@@ -68,7 +77,7 @@ function isLevelUnlocked(idx) {
     const prev = DIFFICULTY_RULES[idx - 1];
     if (!prev) return true;
     const best = loadBestScores()[prev.value] || 0;
-    return best >= Math.floor(fullScoreOf(prev) * 0.5);
+    return best >= 150; // 归一化满分 300 的 50%
 }
 
 function levelLockedMessage(idx) {
@@ -78,8 +87,7 @@ function levelLockedMessage(idx) {
     if (!user) return '困难及以上难度需要登录后解锁，先登录吧';
     const prev = DIFFICULTY_RULES[idx - 1];
     if (!prev) return '';
-    const need = Math.floor(fullScoreOf(prev) * 0.5);
-    return `需要先在「${prev.name}」达到 ${need} 分（满分的 50%）才能解锁「${rule.name}」`;
+    return `需要先在「${prev.name}」达到 150 分（满分 300 的 50%）才能解锁「${rule.name}」`;
 }
 
 const letterArr = [
@@ -167,6 +175,12 @@ function init() {
             elements.rankModal.classList.add("hidden");
         }
     });
+
+    // 旧版本最佳分是原始分（非 0~300），升级后清一次
+    if (!localStorage.getItem('py_best_v2')) {
+        localStorage.removeItem('py_best');
+        localStorage.setItem('py_best_v2', '1');
+    }
 
     // 难度锁定状态（登录/成绩变化后刷新）
     function refreshDifficultyLocks() {
@@ -373,7 +387,7 @@ function resetGameToMenu() {
 }
 
 function renderScore() {
-    elements.score.textContent = gameState.score;
+    elements.score.textContent = normalizeScore(gameState.dropInterval, gameState.score);
 }
 
 function renderTime() {
@@ -640,7 +654,7 @@ function endGame() {
     alert("时间到！游戏结束!");
     alert(`您的得分为${gameState.score}分,再接再厉！`);
 
-    recordBest(gameState.dropInterval, gameState.score);
+    recordBest(gameState.dropInterval, normalizeScore(gameState.dropInterval, gameState.score));
     if (window.refreshDifficultyLocks) window.refreshDifficultyLocks();
 
     const user = window.PyAuth ? window.PyAuth.getUser() : null;
@@ -671,7 +685,7 @@ function saveScore(score) {
             'Content-Type': 'application/json',
             'Authorization': 'Bearer ' + token
         },
-        body: JSON.stringify({ score, difficulty })
+        body: JSON.stringify({ score: normalizeScore(gameState.dropInterval, score), difficulty })
     })
     .then(response => {
         if (response.status === 401) {

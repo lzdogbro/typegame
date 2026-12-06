@@ -136,11 +136,15 @@ class GameHandler(SimpleHTTPRequestHandler):
                 continue
 
             if name:
+                difficulty = str(item.get('difficulty') or '')[:20]
+                if not difficulty:
+                    # 旧记录（无难度信息）是旧规则的原始分，按 600 满分折算到 0~300
+                    score = min(300, round(score * 300 / 600))
                 valid_rankings.append({
                     'uid': str(item.get('uid') or ''),
                     'name': name,
                     'score': score,
-                    'difficulty': str(item.get('difficulty') or '')[:20],
+                    'difficulty': difficulty,
                     'date': normalize_date(item.get('date')),
                 })
 
