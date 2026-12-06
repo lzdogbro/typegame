@@ -29,6 +29,57 @@ const symbolMap = {
     '=': '='
 };
 
+// 难度解锁规则：困难及以上需登录，且前一档达到满分的 50% 才解锁
+const DIFFICULTY_RULES = [
+    { value: 3500, score: 1, name: '入门',   needLogin: false },
+    { value: 1750, score: 2, name: '简单',   needLogin: false },
+    { value: 1100, score: 3, name: '中等',   needLogin: false },
+    { value: 900,  score: 4, name: '赵老师', needLogin: false },
+    { value: 700,  score: 5, name: '困难',   needLogin: true },
+    { value: 600,  score: 6, name: '团子老师', needLogin: true },
+    { value: 500,  score: 7, name: '地狱',   needLogin: true }
+];
+
+function fullScoreOf(rule) {
+    // 60 秒内理论最多生成的球数 × 每球加分
+    return Math.floor(60000 / rule.value) * rule.score;
+}
+
+function loadBestScores() {
+    try { return JSON.parse(localStorage.getItem('py_best') || '{}'); } catch (e) { return {}; }
+}
+
+function recordBest(interval, score) {
+    const best = loadBestScores();
+    if (!best[interval] || score > best[interval]) {
+        best[interval] = score;
+        localStorage.setItem('py_best', JSON.stringify(best));
+    }
+}
+
+function isLevelUnlocked(idx) {
+    const rule = DIFFICULTY_RULES[idx];
+    if (!rule) return false;
+    if (!rule.needLogin) return true;
+    const user = window.PyAuth ? window.PyAuth.getUser() : null;
+    if (!user) return false;
+    const prev = DIFFICULTY_RULES[idx - 1];
+    if (!prev) return true;
+    const best = loadBestScores()[prev.value] || 0;
+    return best >= Math.floor(fullScoreOf(prev) * 0.5);
+}
+
+function levelLockedMessage(idx) {
+    const rule = DIFFICULTY_RULES[idx];
+    if (!rule.needLogin) return '';
+    const user = window.PyAuth ? window.PyAuth.getUser() : null;
+    if (!user) return '困难及以上难度需要登录后解锁，先登录吧';
+    const prev = DIFFICULTY_RULES[idx - 1];
+    if (!prev) return '';
+    const need = Math.floor(fullScoreOf(prev) * 0.5);
+    return `需要先在「${prev.name}」达到 ${need} 分（满分的 50%）才能解锁「${rule.name}」`;
+}
+
 const letterArr = [
     "a", "b", "c", "d", "e", "f", "g", "h",
     "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t",
@@ -100,6 +151,20 @@ function init() {
         }
     });
 
+    // 难度锁定状态（登录/成绩变化后刷新）
+    function refreshDifficultyLocks() {
+        elements.difficultyButtons.forEach((btn) => {
+            const interval = Number(btn.dataset.value);
+            const idx = DIFFICULTY_RULES.findIndex((rule) => rule.value === interval);
+            if (idx < 0) return;
+            const unlocked = isLevelUnlocked(idx);
+            btn.classList.toggle("locked", !unlocked);
+            btn.title = unlocked ? "" : levelLockedMessage(idx);
+        });
+    }
+    window.refreshDifficultyLocks = refreshDifficultyLocks;
+    refreshDifficultyLocks();
+
     // 统一认证 UI（Casdoor）
     const auth = window.PyAuth;
     const loginBtn = document.getElementById("login_btn");
@@ -126,7 +191,10 @@ function init() {
         });
         if (logoutBtn) logoutBtn.addEventListener("click", function () { auth.logout(); });
     }
-    window.refreshAuthUI = refreshAuthUI;
+    window.refreshAuthUI = function () {
+        refreshAuthUI();
+        refreshDifficultyLocks();
+    };
 
     // 站内登录弹窗
     const loginModal = document.getElementById("login_modal");
@@ -191,6 +259,12 @@ function handleDifficultyClick(e) {
 
     const selectedInterval = Number(e.currentTarget.dataset.value);
     if (!Number.isFinite(selectedInterval)) {
+        return;
+    }
+
+    const difficultyIdx = DIFFICULTY_RULES.findIndex((rule) => rule.value === selectedInterval);
+    if (difficultyIdx >= 0 && !isLevelUnlocked(difficultyIdx)) {
+        alert(levelLockedMessage(difficultyIdx));
         return;
     }
 
@@ -539,6 +613,8 @@ function endGame() {
 
     alert("时间到！游戏结束!");
     alert(`您的得分为${gameState.score}分,再接再厉！`);
+
+    recordBest(gameState.dropInterval, gameState.score);
 
     const user = window.PyAuth ? window.PyAuth.getUser() : null;
     if (user) {
