@@ -35,8 +35,8 @@ const DIFFICULTY_RULES = [
     { value: 3500, score: 1, name: '入门',   needLogin: false },
     { value: 2600, score: 2, name: '上手',   needLogin: false },
     { value: 1750, score: 3, name: '简单',   needLogin: false },
-    { value: 1100, score: 4, name: '中等',   needLogin: false },
-    { value: 900,  score: 5, name: '赵老师', needLogin: false },
+    { value: 1100, score: 4, name: '中等',   needLogin: true },
+    { value: 900,  score: 5, name: '赵老师', needLogin: true },
     { value: 700,  score: 5, name: '困难',   needLogin: true },
     { value: 600,  score: 5, name: '团子老师', needLogin: true },
     { value: 500,  score: 5, name: '地狱',   needLogin: true }
@@ -74,6 +74,9 @@ function isLevelUnlocked(idx) {
     if (!rule.needLogin) return true;
     const user = window.PyAuth ? window.PyAuth.getUser() : null;
     if (!user) return false;
+    // 困难及以上（value <= 700）需要前一档达到满分的 50%（归一化 150 分）；
+    // 中等 / 赵老师登录即可玩
+    if (rule.value > 700) return true;
     const prev = DIFFICULTY_RULES[idx - 1];
     if (!prev) return true;
     const best = loadBestScores()[prev.value] || 0;
@@ -84,7 +87,7 @@ function levelLockedMessage(idx) {
     const rule = DIFFICULTY_RULES[idx];
     if (!rule.needLogin) return '';
     const user = window.PyAuth ? window.PyAuth.getUser() : null;
-    if (!user) return '困难及以上难度需要登录后解锁，先登录吧';
+    if (!user) return '中等及以上难度需要登录后解锁，先登录吧';
     const prev = DIFFICULTY_RULES[idx - 1];
     if (!prev) return '';
     return `需要先在「${prev.name}」达到 150 分（满分 300 的 50%）才能解锁「${rule.name}」`;
