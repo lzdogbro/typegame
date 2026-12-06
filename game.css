@@ -1296,3 +1296,14 @@ body::before{
     right: 10px;
     font-size: 12px;
 }
+
+/* 排行榜难度标签 */
+.rank_difficulty {
+    font-size: 11px;
+    color: #ff8f00;
+    background: #fff3e0;
+    border-radius: 999px;
+    padding: 1px 8px;
+    margin-left: 6px;
+    white-space: nowrap;
+}

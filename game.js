@@ -3,12 +3,13 @@ const RANKING_LIMIT = 15;
 
 const SCORE_BY_DROP_INTERVAL = {
     3500: 1,   // 入门
-    1750: 2,   // 简单
-    1100: 3,   // 中等
-    900: 4,    // 赵老师
+    2600: 2,   // 上手
+    1750: 3,   // 简单
+    1100: 4,   // 中等
+    900: 5,    // 赵老师
     700: 5,    // 困难
-    600: 6,    // 团子老师
-    500: 7     // 地狱
+    600: 5,    // 团子老师
+    500: 5     // 地狱
 };
 
 // 中英符号映射表
@@ -32,12 +33,13 @@ const symbolMap = {
 // 难度解锁规则：困难及以上需登录，且前一档达到满分的 50% 才解锁
 const DIFFICULTY_RULES = [
     { value: 3500, score: 1, name: '入门',   needLogin: false },
-    { value: 1750, score: 2, name: '简单',   needLogin: false },
-    { value: 1100, score: 3, name: '中等',   needLogin: false },
-    { value: 900,  score: 4, name: '赵老师', needLogin: false },
+    { value: 2600, score: 2, name: '上手',   needLogin: false },
+    { value: 1750, score: 3, name: '简单',   needLogin: false },
+    { value: 1100, score: 4, name: '中等',   needLogin: false },
+    { value: 900,  score: 5, name: '赵老师', needLogin: false },
     { value: 700,  score: 5, name: '困难',   needLogin: true },
-    { value: 600,  score: 6, name: '团子老师', needLogin: true },
-    { value: 500,  score: 7, name: '地狱',   needLogin: true }
+    { value: 600,  score: 5, name: '团子老师', needLogin: true },
+    { value: 500,  score: 5, name: '地狱',   needLogin: true }
 ];
 
 function fullScoreOf(rule) {
@@ -86,6 +88,9 @@ const letterArr = [
     "u", "v", "w", "x", "y", "z", ";", "'", "/", "[", "]", "\\", "=",
     "-", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "."
 ];
+
+// 前 3 档（入门/上手/简单）只用字母和数字，不生成特殊符号球
+const simpleLetterArr = letterArr.filter((c) => /^[a-z0-9]$/.test(c));
 
 const supportedKeys = new Set([
     ...letterArr,
@@ -413,7 +418,9 @@ function createCircle(num) {
         const radius = getCircleRadius();
         const randomX = Math.floor(Math.random() * (document.body.clientWidth - radius * 2)) + radius;
         const randomY = Math.random() * 2 + radius;
-        const randomLetter = letterArr[Math.floor(Math.random() * letterArr.length)];
+        const earlyLevel = gameState.dropInterval >= 1750;
+        const letterPool = earlyLevel ? simpleLetterArr : letterArr;
+        const randomLetter = letterPool[Math.floor(Math.random() * letterPool.length)];
 
         addCircle({
             radius,
@@ -599,7 +606,11 @@ function displayRankings(listElement, rankings, emptyMessage) {
         rankDate.textContent = item.date || '';
         rankScore.textContent = `${item.score}分`;
 
-        rankItem.append(rankIndex, rankName, rankDate, rankScore);
+        const rankDifficulty = document.createElement('span');
+        rankDifficulty.className = 'rank_difficulty';
+        rankDifficulty.textContent = item.difficulty || '';
+
+        rankItem.append(rankIndex, rankName, rankDifficulty, rankDate, rankScore);
         listElement.appendChild(rankItem);
     });
 }
@@ -639,13 +650,16 @@ function saveScore(score) {
         return;
     }
 
+    const rule = DIFFICULTY_RULES.find((r) => r.value === gameState.dropInterval);
+    const difficulty = rule ? rule.name : '';
+
     fetch('/saveScore', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
             'Authorization': 'Bearer ' + token
         },
-        body: JSON.stringify({ score })
+        body: JSON.stringify({ score, difficulty })
     })
     .then(response => {
         if (response.status === 401) {

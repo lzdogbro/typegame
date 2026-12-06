@@ -340,6 +340,7 @@ class GameHandler(SimpleHTTPRequestHandler):
                     return
                 data = self.read_body()
                 score = max(int(data.get('score', 0)), 0)
+                difficulty = str(data.get('difficulty', '')).strip()[:20]
 
                 try:
                     rankings = self.load_rankings()
@@ -350,6 +351,7 @@ class GameHandler(SimpleHTTPRequestHandler):
                     'uid': user['uid'],
                     'name': user['name'],
                     'score': score,
+                    'difficulty': difficulty,
                     'date': today_str(),
                 })
                 self.save_rankings(rankings)
