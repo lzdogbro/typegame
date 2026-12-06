@@ -497,7 +497,7 @@ function startDropdown(circle) {
     }
 
     if (!circle.dataset.get) {
-        addScore(-1);
+        addScore(-(PENALTY_BY_DROP_INTERVAL[gameState.dropInterval] || 1));
     }
 
     dismissCircle(circle);
