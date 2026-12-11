@@ -31,6 +31,24 @@ RECENT_DAYS = 30
 
 CHINESE_NAME_PATTERN = re.compile(r'^[\u4e00-\u9fff]+$')
 
+# ---- 本地环境变量兜底 ----
+# 服务被 systemd（宝塔 Python 项目管理）直接拉起时不会经过 start.sh，
+# 这里读取同目录的 casdoor.env，保证任何启动方式都能拿到 Casdoor 配置。
+_ENV_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'casdoor.env')
+if os.path.exists(_ENV_FILE):
+    try:
+        with open(_ENV_FILE, encoding='utf-8') as _env_fp:
+            for _line in _env_fp:
+                _line = _line.strip()
+                if not _line or _line.startswith('#') or '=' not in _line:
+                    continue
+                _key, _val = _line.split('=', 1)
+                _val = _val.strip().strip('"').strip("'")
+                if _key.strip() and _val:
+                    os.environ.setdefault(_key.strip(), _val)
+    except OSError:
+        pass
+
 # ---- Casdoor 统一认证配置（client_secret 由环境变量注入，不写进代码）----
 CASDOOR_ENDPOINT = os.environ.get('CASDOOR_ENDPOINT', 'https://auth.lzdogbro.top').rstrip('/')
 CASDOOR_CLIENT_ID = os.environ.get('CASDOOR_CLIENT_ID', '3f78b593fc66daf9fac0')
